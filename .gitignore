@@ -1,0 +1,32 @@
+# dependencies
+/node_modules
+
+# testing
+/coverage
+/test-results/
+/playwright-report/
+
+# next.js
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+
+# secrets: only the empty template is ever committed
+.env
+.env.*
+.env*.local
+!.env.example
+
+# vercel
+.vercel/
+
+# personal data exports
+backups/
+*.backup.json
