@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useState, useSyncExternalStore } from "react";
+import { CsTimerImport } from "@/components/CsTimerImport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -84,6 +85,18 @@ export default function SettingsPage() {
               {message}
             </p>
           )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Times from csTimer</CardTitle>
+          <CardDescription>
+            In csTimer choose Export, then Export to file, and pick that file here. Importing it
+            again later adds only the new solves.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CsTimerImport />
         </CardContent>
       </Card>
       <Card>

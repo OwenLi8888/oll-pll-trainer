@@ -13,7 +13,7 @@ import {
   seenAgain,
   type AppState,
 } from "./state";
-import { DEFAULT_SESSION, newId, type Solve } from "./times";
+import { DEFAULT_SESSION, newId, type Solve, type TimeSession } from "./times";
 import { DEFAULT_SETTINGS, type TrainerSettings } from "./trainer";
 import type { CaseEdit } from "./types";
 
@@ -246,6 +246,17 @@ export function deleteSession(id: string, solveIds: string[]) {
   if (id !== DEFAULT_SESSION && sessions[id])
     sessions[id] = { ...sessions[id], deleted: true, updatedAt: now() };
   commit({ ...snap.state, sessions, solves });
+}
+/** Adds whole sessions at once. */
+export function importSolves(
+  sessions: Record<string, TimeSession>,
+  solves: Record<string, Solve>,
+) {
+  commit({
+    ...snap.state,
+    sessions: { ...snap.state.sessions, ...sessions },
+    solves: { ...snap.state.solves, ...solves },
+  });
 }
 export function importBackup(backup: AppState) {
   commit(restoreBackup(snap.state, backup, now()));

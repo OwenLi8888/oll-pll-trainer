@@ -303,6 +303,45 @@ test("a save sends only what changed", async ({ page, browser }) => {
   expect(Object.keys(state.solves)).toHaveLength(300);
 });
 
+test("csTimer sessions can be imported, once", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/settings`);
+  const at = Math.floor(Date.now() / 1000) - 5000;
+  const solves = Array.from({ length: 37 }, (_, i) => [[i === 5 ? -1 : 0, 20000 + i * 100], "R U F", "", at + i]);
+  const data = {
+    session1: solves,
+    session2: [[[0, 3000], "R", "", at]],
+    properties: { sessionData: JSON.stringify({ 1: { name: "11.29 333" }, 2: { name: "cross" } }) },
+  };
+  const upload = (body: string) =>
+    page.getByLabel("Import from csTimer").setInputFiles({
+      name: "cstimer.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(body),
+    });
+  await upload("nonsense");
+  await expect(page.getByText("That file is not a csTimer export.")).toBeVisible();
+  await upload(JSON.stringify(data));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("csTimer 11.29 333");
+  await dialog.getByLabel("What csTimer cross holds").selectOption("Cross");
+  await expect(dialog.getByTestId("cs-summary")).toHaveText("38 new solves");
+  const wait = synced(page);
+  await dialog.getByRole("button", { name: "Add 38 solves" }).click();
+  await expect(page.getByText("Added 38 solves in 2 sessions.")).toBeVisible();
+  await wait;
+  await upload(JSON.stringify(data));
+  await expect(dialog.getByTestId("cs-summary")).toHaveText("0 new solves, 38 already here");
+  await expect(dialog.getByRole("button", { name: "Add 0 solves" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto(`${PRIVATE}/times`);
+  await page.getByLabel("Session", { exact: true }).selectOption("csTimer 11.29 333");
+  await page.getByRole("combobox", { name: "Kind of solve" }).selectOption("Full solve");
+  await expect(page.getByTestId("total-Solves")).toHaveText("36 / 37");
+  await expect(page.getByTestId("stat-single")).toContainText("20.00");
+});
+
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
   await login(page);
   const card = page.getByTestId("OLL-5");
@@ -1004,7 +1043,7 @@ test("import preview and backup round trip", async ({ page }) => {
   await page.getByRole("button", { name: "Export backup" }).click();
   const file = await (await download).path();
   page.on("dialog", (d) => void d.accept());
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel("Import backup").setInputFiles({
     name: "b.json",
     mimeType: "application/json",
     buffer: (await import("node:fs")).readFileSync(file),

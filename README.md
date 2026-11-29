@@ -113,6 +113,9 @@ Turn on **Solve timer** on the Train page. Hold space (or the timer box) until i
 to start, and press any key or tap anywhere to stop. Esc stops it as a DNF. The running clock can be
 hidden; the result always shows. Each time is saved with its case and session.
 
+Settings can import a csTimer export. Pick what each session holds; importing the same file again
+adds only what is new.
+
 Solves timed in stages also get best, mean, ao5 and share of the solve per stage.
 
 The Times page lists every solve with +2, DNF and delete, shows current and best single, mo3, ao5,
@@ -123,7 +126,8 @@ the By case and By session tables, average means ao5 and best mean is the best m
 ## Your data
 
 JPerm's data (`data/seed.json`) is static. Your edits are a separate overlay: saved in the browser
-at once, synced to one Redis key about a second later, newest edit per case
+at once, synced to Redis about a second later, sending
+only what changed, newest edit per case
 and per solve wins. Re-scraping never
 touches them. Settings, Export backup downloads to your browser only. Files named `*.backup.json`
 and anything in `backups/` are ignored by git and blocked by the pre-commit hook.
