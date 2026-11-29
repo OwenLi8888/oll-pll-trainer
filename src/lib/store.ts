@@ -9,6 +9,7 @@ import {
   mergeStates,
   parseState,
   restoreBackup,
+  seenAgain,
   type AppState,
 } from "./state";
 import { DEFAULT_SESSION, newId, type Solve } from "./times";
@@ -22,6 +23,7 @@ import type { CaseEdit } from "./types";
 const STATE_KEY = "ollpll.state";
 const WRITE_KEY = "ollpll.canWrite";
 const SYNC_DELAY = 1000;
+const SEEN_DELAY = 4000;
 const RETRY_DELAY = 15000;
 
 export type SyncStatus = "loading" | "saved" | "saving" | "offline" | "readonly" | "unconfigured";
@@ -156,11 +158,11 @@ function start() {
   } else void load();
 }
 
-function commit(state: AppState) {
+function commit(state: AppState, delay = SYNC_DELAY) {
   if (!snap.canWrite) return;
   saveState(state);
   set({ sync: "saving" });
-  schedule(SYNC_DELAY);
+  schedule(delay);
 }
 
 /** Sends pending edits now. */
@@ -173,7 +175,16 @@ const now = () => new Date().toISOString();
 export function editCases(ids: string[], patch: Omit<CaseEdit, "updatedAt">) {
   const cases = { ...snap.state.cases };
   for (const id of ids) cases[id] = { ...cases[id], ...patch, updatedAt: now() };
-  commit({ ...snap.state, cases });
+  const seen = { ...snap.state.seen };
+  // Marking a case yellow or white starts the count toward green over.
+  if (patch.status === "white" || patch.status === "yellow")
+    for (const id of ids) if (seen[id]) seen[id] = { ...seen[id], since: 0, updatedAt: now() };
+  commit({ ...snap.state, cases, seen });
+}
+/** Counts one showing in the trainer. Syncs lazily, since it happens every few seconds. */
+export function markSeen(id: string) {
+  const seen = { ...snap.state.seen, [id]: seenAgain(snap.state.seen[id], now()) };
+  commit({ ...snap.state, seen }, SEEN_DELAY);
 }
 export function applyEdits(edits: Record<string, Omit<CaseEdit, "updatedAt">>) {
   const cases = { ...snap.state.cases };

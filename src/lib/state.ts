@@ -9,7 +9,7 @@ import {
   type TimeSession,
 } from "./times";
 import { cleanTrainerSettings, type TrainerSettings } from "./trainer";
-import { STATUSES, type Case, type CaseEdit, type SeedCase, type Status } from "./types";
+import { STATUSES, type Case, type CaseEdit, type Seen, type SeedCase, type Status } from "./types";
 
 export const SEED = seedJson as SeedCase[];
 const SEED_IDS = new Set(SEED.map((c) => c.id));
@@ -22,6 +22,7 @@ export type AppState = {
   trainer: { settings: TrainerSettings; updatedAt: string } | null;
   sessions: Record<string, TimeSession>;
   solves: Record<string, Solve>;
+  seen: Record<string, Seen>;
 };
 
 export const emptyState = (): AppState => ({
@@ -30,14 +31,15 @@ export const emptyState = (): AppState => ({
   trainer: null,
   sessions: {},
   solves: {},
+  seen: {},
 });
 
 export const MAX_ALGS = 20;
 
-/** Saved algs, including one set before lists existed. JPerm's own are listed separately. */
+/** Saved algs, including one set before lists existed. JPerm's main one is listed separately. */
 function savedAlgs(seed: SeedCase, edit: CaseEdit | undefined): string[] {
   const all = [...(edit?.algs ?? []), ...(edit?.myAlg ? [edit.myAlg] : [])];
-  return [...new Set(all)].filter((a) => a !== seed.jpermAlg && !seed.jpermAltAlgs.includes(a));
+  return [...new Set(all)].filter((a) => a !== seed.jpermAlg);
 }
 
 /** Edit that starts using an alg. The saved angle belonged to the old alg, so it starts over. */
@@ -47,7 +49,7 @@ export function chooseAlg(c: Case, alg: string) {
 }
 /** Edit that saves an alg in the list and starts using it. The oldest drops off a full list. */
 export function saveAlg(c: Case, alg: string) {
-  const known = c.algs.includes(alg) || c.jpermAlg === alg || c.jpermAltAlgs.includes(alg);
+  const known = c.algs.includes(alg) || c.jpermAlg === alg;
   return {
     ...chooseAlg(c, alg),
     algs: known ? c.algs : [...c.algs, alg].slice(-MAX_ALGS),
@@ -61,7 +63,17 @@ export function removeAlg(c: Case, alg: string) {
   };
 }
 
-export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
+const NEVER_SEEN: Seen = { count: 0, since: 0, lastAt: null, updatedAt: EPOCH };
+
+/** The record after the trainer shows a case once more. */
+export const seenAgain = (seen: Seen | undefined, now: string): Seen => ({
+  count: (seen?.count ?? 0) + 1,
+  since: (seen?.since ?? 0) + 1,
+  lastAt: now,
+  updatedAt: now,
+});
+
+export function buildCase(seed: SeedCase, edit: CaseEdit | undefined, seen = NEVER_SEEN): Case {
   return {
     ...seed,
     displayName: edit?.displayName ?? seed.jpermName,
@@ -70,11 +82,12 @@ export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
     status: edit?.status ?? "white",
     notes: edit?.notes ?? "",
     turns: edit?.turns ?? 0,
+    seen,
     updatedAt: edit?.updatedAt ?? EPOCH,
   };
 }
 export const buildCases = (state: AppState): Case[] =>
-  SEED.map((s) => buildCase(s, state.cases[s.id]));
+  SEED.map((s) => buildCase(s, state.cases[s.id], state.seen[s.id]));
 
 export type TimedSolve = Solve & { id: string };
 
@@ -121,6 +134,7 @@ export function mergeStates(a: AppState, b: AppState): AppState {
     cases: mergeRecords(a.cases, b.cases, editStamp),
     sessions: mergeRecords(a.sessions, b.sessions, editStamp),
     solves: mergeRecords(a.solves, b.solves, solveStamp),
+    seen: mergeRecords(a.seen, b.seen, editStamp),
     trainer: a.trainer && b.trainer ? newer(a.trainer, b.trainer) : (a.trainer ?? b.trainer),
   };
 }
@@ -131,6 +145,7 @@ export function isAhead(a: AppState, b: AppState): boolean {
     recordsAhead(a.cases, b.cases, editStamp) ||
     recordsAhead(a.sessions, b.sessions, editStamp) ||
     recordsAhead(a.solves, b.solves, solveStamp) ||
+    recordsAhead(a.seen, b.seen, editStamp) ||
     (a.trainer?.updatedAt ?? "") > (b.trainer?.updatedAt ?? "")
   );
 }
@@ -203,6 +218,18 @@ export function parseState(input: unknown): AppState {
       if (raw.deleted === true) solve.deleted = true;
       state.solves[id] = solve;
     }
+  const tally = (v: unknown) =>
+    typeof v === "number" && v >= 0 && v < 1e7 ? Math.floor(v) : 0;
+  if (isObject(input.seen))
+    for (const [id, raw] of Object.entries(input.seen)) {
+      if (!SEED_IDS.has(id) || !isObject(raw)) continue;
+      state.seen[id] = {
+        count: tally(raw.count),
+        since: tally(raw.since),
+        lastAt: typeof raw.lastAt === "string" ? cleanTime(raw.lastAt) : null,
+        updatedAt: cleanTime(raw.updatedAt),
+      };
+    }
   if (isObject(input.trainer))
     state.trainer = {
       settings: cleanTrainerSettings(input.trainer.settings),
@@ -229,6 +256,7 @@ export function restoreBackup(current: AppState, backup: AppState, now: string):
     cases,
     sessions,
     solves,
+    seen: mergeRecords(current.seen, backup.seen, editStamp),
     trainer: backup.trainer ? { ...backup.trainer, updatedAt: now } : current.trainer,
   };
 }

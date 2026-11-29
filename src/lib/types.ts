@@ -28,6 +28,15 @@ export type CaseEdit = {
   updatedAt: string;
 };
 
+/** How often the trainer has shown a case. Kept apart from edits so it can never overwrite one. */
+export type Seen = {
+  count: number;
+  /** Times seen since it was last marked yellow or white. */
+  since: number;
+  lastAt: string | null;
+  updatedAt: string;
+};
+
 /** Seed plus edits, as the UI sees it. */
 export type Case = SeedCase & {
   displayName: string;
@@ -36,5 +45,6 @@ export type Case = SeedCase & {
   status: Status;
   notes: string;
   turns: number;
+  seen: Seen;
   updatedAt: string;
 };

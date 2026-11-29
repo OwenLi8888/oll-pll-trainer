@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
+import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
 import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
@@ -70,13 +70,39 @@ describe("several algs per case", () => {
   it("keeps an alg from before lists, and does not repeat known ones", () => {
     expect(buildCase(seed, { myAlg: "old", updatedAt: T1 }).algs).toEqual(["old"]);
     const alt = seed.jpermAltAlgs[0];
-    expect(saveAlg(buildCase(seed, undefined), alt)).toEqual({ myAlg: alt, turns: 0, algs: [] });
+    expect(saveAlg(buildCase(seed, undefined), alt)).toEqual({ myAlg: alt, turns: 0, algs: [alt] });
+    expect(saveAlg(buildCase(seed, undefined), seed.jpermAlg)).toEqual({ algs: [] });
     expect(chooseAlg(buildCase(seed, undefined), seed.jpermAlg)).toEqual({});
   });
   it("limits what it reads", () => {
     const s = parseState({ version: 1, cases: { "PLL-T": { algs: ["", 5, ...Array(30).fill("R")], turns: 7, updatedAt: T1 } } });
     expect(s.cases["PLL-T"].algs).toHaveLength(MAX_ALGS);
     expect(s.cases["PLL-T"].turns).toBeUndefined();
+  });
+});
+
+describe("times seen", () => {
+  it("counts, merges and survives a round trip", () => {
+    const once = seenAgain(undefined, T1);
+    const twice = seenAgain({ ...once, since: 0 }, T2); // marked yellow in between
+    expect(twice).toEqual({ count: 2, since: 1, lastAt: T2, updatedAt: T2 });
+    const a = { ...emptyState(), seen: { "PLL-T": twice } };
+    const b = { ...emptyState(), seen: { "PLL-T": once, "PLL-E": once } };
+    for (const m of [mergeStates(a, b), mergeStates(b, a)])
+      expect(m.seen).toEqual({ "PLL-T": twice, "PLL-E": once });
+    expect(isAhead(a, b)).toBe(true);
+    expect(parseState(JSON.parse(JSON.stringify(a)))).toEqual(a);
+    expect(parseState({ version: 1, cases: {}, seen: { nope: once, "PLL-T": { count: -1, since: "x" } } }).seen).toEqual({
+      "PLL-T": { count: 0, since: 0, lastAt: null, updatedAt: "1970-01-01T00:00:00.000Z" },
+    });
+  });
+  it("cannot overwrite an edit made elsewhere", () => {
+    const edited = { ...emptyState(), cases: { "PLL-T": { myAlg: "R", updatedAt: T1 } } };
+    const flipped = { ...emptyState(), seen: { "PLL-T": seenAgain(undefined, T3) } };
+    expect(buildCases(mergeStates(flipped, edited)).find((c) => c.id === "PLL-T")).toMatchObject({
+      myAlg: "R",
+      seen: { count: 1 },
+    });
   });
 });
 

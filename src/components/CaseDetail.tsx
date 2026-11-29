@@ -1,68 +1,119 @@
 "use client";
 
+import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { TwistyPlayer } from "cubing/twisty";
 import { CubeView } from "@/components/CubeView";
-import { StatusChip, StatusPicker } from "@/components/StatusChip";
-import { aufOf, checkSameCase } from "@/lib/cube";
 import { ProgressChart } from "@/components/ProgressChart";
 import { SolveActions } from "@/components/SolveActions";
+import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { StatusDot } from "@/components/StatusToggles";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { aufOf, checkSameCase } from "@/lib/cube";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
-import type { Case } from "@/lib/types";
+import { STATUSES, type Case, type Status } from "@/lib/types";
 
 export function CaseDetail({ id }: { id: string }) {
   const { cases, canWrite, ready, sync } = useStore();
+  const router = useRouter();
   const index = SEED.findIndex((s) => s.id === id);
   const c = cases[index];
-  const prev = SEED[index - 1];
-  const next = SEED[index + 1];
+  const prev = SEED[index - 1]?.id;
+  const next = SEED[index + 1]?.id;
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Arrows mean something else in fields and groups.
+      if ((e.target as HTMLElement).closest("input, textarea, select, [role=radiogroup], [role=img]"))
+        return;
+      const to = e.key === "ArrowLeft" ? prev : e.key === "ArrowRight" ? next : undefined;
+      if (to) router.push(`/algs/${to}`);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prev, next, router]);
 
   return (
-    <main className="mx-auto max-w-5xl p-4">
-      <div className="mb-3 flex items-center gap-3 text-sm">
-        <Link href="/algs" className="underline">
-          Library
-        </Link>
-        <span className="ml-auto flex gap-3">
-          {prev && (
-            <Link href={`/algs/${prev.id}`} prefetch={false} className="underline">
-              Previous
-            </Link>
-          )}
-          {next && (
-            <Link href={`/algs/${next.id}`} prefetch={false} className="underline">
-              Next
-            </Link>
-          )}
-        </span>
+    <main className="mx-auto max-w-7xl px-6 pt-4 pb-16">
+      <div className="mb-4 flex items-center gap-2">
+        <Button asChild variant="ghost">
+          <Link href="/algs">Library</Link>
+        </Button>
+        <span className="ml-auto" />
+        <TooltipProvider>
+          <Step to={prev} name="Previous" keyName="Left arrow" icon={<ChevronLeftIcon />} />
+          <Step to={next} name="Next" keyName="Right arrow" icon={<ChevronRightIcon />} />
+        </TooltipProvider>
       </div>
-      <h1 className="text-2xl font-semibold">{c.displayName}</h1>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {`${c.set} #${c.number}, ${c.group}, JPerm name: ${c.jpermName}`}
-      </p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Viewer key={activeAlg(c)} c={c} canWrite={canWrite} />
-        <div className="flex flex-col gap-4">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <Viewer key={`${id} ${activeAlg(c)}`} c={c} canWrite={canWrite} />
+        <div className="flex flex-col gap-6">
+          <div>
+            <h1 className="text-2xl font-semibold">{c.displayName}</h1>
+            <p className="text-sm text-muted-foreground">
+              {`${c.set} #${c.number}, ${c.group}, JPerm name: ${c.jpermName}`}
+            </p>
+            <p className="text-sm text-muted-foreground" data-testid="seen">
+              {c.seen.lastAt
+                ? `Seen ${c.seen.count} ${c.seen.count === 1 ? "time" : "times"} in the trainer, last on ${new Date(c.seen.lastAt).toLocaleDateString(undefined, { dateStyle: "medium" })}`
+                : "Not seen in the trainer yet"}
+            </p>
+          </div>
           {canWrite ? (
             // Wait for the first sync so the fields do not start from stale values.
-            ready && sync !== "loading" && <Editor c={c} />
+            ready && sync !== "loading" && <Editor key={id} c={c} />
           ) : (
-            <section className="panel flex flex-col gap-2">
+            <section className="flex flex-col items-start gap-2">
               <p className="alg">{activeAlg(c)}</p>
-              <span>
-                <StatusChip status={c.status} name={c.displayName} />
-              </span>
+              <StatusChip status={c.status} name={c.displayName} />
               {c.notes && <p className="text-sm whitespace-pre-wrap">{c.notes}</p>}
             </section>
           )}
-          <Algs c={c} canWrite={canWrite} />
-          <Log c={c} canWrite={canWrite} />
         </div>
       </div>
+      <div className="mt-8">
+        <Log c={c} canWrite={canWrite} />
+      </div>
     </main>
+  );
+}
+
+function Step({
+  to,
+  name,
+  keyName,
+  icon,
+}: {
+  to: string | undefined;
+  name: string;
+  keyName: string;
+  icon: React.ReactNode;
+}) {
+  if (!to) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="outline">
+          <Link href={`/algs/${to}`} prefetch={false}>
+            {name === "Previous" && icon}
+            {name}
+            {name === "Next" && icon}
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{keyName}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -79,7 +130,7 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
   const turn = (by: number) => setTurns((turns + by) % 4);
 
   return (
-    <section className="panel flex flex-col gap-3">
+    <section className="flex flex-col items-center gap-4 lg:sticky lg:top-4">
       <CubeView
         key={viewKey}
         set={c.set}
@@ -88,41 +139,41 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
         auf={auf}
         playable
         onPlayer={onPlayer}
-        className="aspect-square w-full"
+        className="aspect-square w-full max-w-[min(36rem,60dvh)]"
         label={`${c.displayName} cube`}
       />
-      <div className="flex flex-wrap gap-2">
-        <button
-          className="btn btn-primary"
+      <p className="alg text-center text-base" data-testid="angle-alg" data-turns={turns}>
+        {activeAlg(c)}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button
           onClick={() => {
             player.current?.jumpToStart();
             player.current?.play();
           }}
         >
+          <PlayIcon data-icon="inline-start" />
           Play
-        </button>
-        <button className="btn" onClick={() => turn(1)}>
+        </Button>
+        <Button variant="outline" onClick={() => turn(1)}>
           Clockwise
-        </button>
-        <button className="btn" onClick={() => turn(3)}>
+        </Button>
+        <Button variant="outline" onClick={() => turn(3)}>
           Counterclockwise
-        </button>
-        <button className="btn" onClick={() => turn(2)}>
+        </Button>
+        <Button variant="outline" onClick={() => turn(2)}>
           Flip
-        </button>
-        <button
-          className="btn"
+        </Button>
+        <Button
+          variant="outline"
           onClick={() => {
             if (turns) setTurns(0);
             setViewKey((k) => k + 1);
           }}
         >
           Reset view
-        </button>
+        </Button>
       </div>
-      <p className="alg" data-testid="angle-alg" data-turns={turns}>
-        {activeAlg(c)}
-      </p>
       <p className="text-xs text-muted-foreground">
         {`Drag the cube to orbit. The buttons turn it${canWrite ? " and save the angle" : ""}.`}
       </p>
@@ -130,45 +181,198 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
   );
 }
 
-/** Every alg for the case. The picked one is used on the cards, here and in the trainer. */
-function Algs({ c, canWrite }: { c: Case; canWrite: boolean }) {
+function Editor({ c }: { c: Case }) {
+  const [alg, setAlg] = useState("");
+  const [name, setName] = useState(c.displayName);
+  const [notes, setNotes] = useState(c.notes);
+  const [warning, setWarning] = useState("");
+  const [saved, setSaved] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const jperm = [c.jpermAlg, ...c.jpermAltAlgs];
+
+  function write(text: string) {
+    setAlg(text.replace(/\s*\n\s*/g, " "));
+    setWarning("");
+    setSaved("");
+  }
+  function store(value: string, message: string) {
+    editCases([c.id], saveAlg(c, value));
+    write("");
+    setSaved(message);
+  }
+  async function checkAndSave() {
+    const value = alg.trim();
+    setSaved("");
+    if (!value) return;
+    const check = await checkSameCase(c.set, value, c.jpermAlg);
+    if (check.ok) store(value, "Alg saved. It solves this case.");
+    else setWarning(check.message);
+  }
+  function saveName() {
+    const value = name.trim() || c.jpermName;
+    setName(value);
+    if (value !== c.displayName) editCases([c.id], { displayName: value });
+  }
+
+  return (
+    <>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        aria-label="Status"
+        value={c.status}
+        onValueChange={(v) => {
+          if (!v) return; // one is always on
+          editCases([c.id], { status: v as Status });
+          toast(`${c.displayName} → ${STATUS_LABEL[v as Status]}`, { id: "status", duration: 1500 });
+        }}
+      >
+        {STATUSES.map((s) => (
+          <ToggleGroupItem key={s} value={s} className="gap-2 px-3!">
+            <StatusDot status={s} />
+            {STATUS_LABEL[s]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+
+      <Algs c={c} />
+
+      <section className="flex flex-col gap-2">
+        <label className="flex flex-col gap-2 text-sm font-medium">
+          Add my alg
+          <Textarea
+            ref={field}
+            className="font-mono"
+            rows={2}
+            value={alg}
+            maxLength={500}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onChange={(e) => write(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              void checkAndSave();
+            }}
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>JPerm:</span>
+          {jperm.map((a) => (
+            <button
+              key={a}
+              className="alg rounded-md border bg-card px-2 py-1 text-left text-foreground transition-colors duration-150 hover:bg-muted"
+              aria-label={`Copy to editor: ${a}`}
+              onClick={() => {
+                write(a);
+                field.current?.focus();
+              }}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!alg.trim()} onClick={() => void checkAndSave()}>
+            Save alg
+          </Button>
+          <Button
+            variant="outline"
+            disabled={activeAlg(c) === c.jpermAlg}
+            onClick={() => {
+              editCases([c.id], chooseAlg(c, c.jpermAlg));
+              setSaved("Using the JPerm alg.");
+            }}
+          >
+            Reset to JPerm
+          </Button>
+        </div>
+        {warning && (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-2 rounded-lg border border-warning p-3 text-sm text-warning"
+          >
+            <p>{`Warning: ${warning}`}</p>
+            <Button variant="outline" onClick={() => store(alg.trim(), "Alg saved anyway.")}>
+              Save anyway
+            </Button>
+          </div>
+        )}
+        {saved && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {saved}
+          </p>
+        )}
+      </section>
+
+      <label className="flex flex-col gap-2 text-sm font-medium">
+        Display name
+        <Input
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={saveName}
+          onKeyDown={(e) => e.key === "Enter" && saveName()}
+        />
+      </label>
+      <label className="flex flex-col gap-2 text-sm font-medium">
+        Notes
+        <Textarea
+          rows={3}
+          maxLength={5000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => notes !== c.notes && editCases([c.id], { notes })}
+        />
+      </label>
+    </>
+  );
+}
+
+/** The algs to choose from. The picked one is used on the cards, here and in the trainer. */
+function Algs({ c }: { c: Case }) {
   const rows = [
-    ...[c.jpermAlg, ...c.jpermAltAlgs].map((alg) => ({ alg, mine: false })),
+    { alg: c.jpermAlg, mine: false },
     ...c.algs.map((alg) => ({ alg, mine: true })),
   ];
   return (
-    <section className="panel flex flex-col gap-2">
-      <h2 className="font-semibold">Algs</h2>
-      <ul className="flex flex-col gap-1" data-testid="algs">
+    <section className="flex flex-col gap-1">
+      <h2 className="text-sm font-medium">Alg in use</h2>
+      <ul data-testid="algs">
         {rows.map(({ alg, mine }) => (
           <li key={alg} className="flex items-center gap-2">
-            <label className="flex min-h-9 grow items-center gap-2">
+            <label className="flex min-h-8 grow items-center gap-2">
               <input
                 type="radio"
                 name="alg"
-                className="size-5 shrink-0"
-                disabled={!canWrite}
+                className="size-4 shrink-0 accent-primary"
                 checked={alg === activeAlg(c)}
                 onChange={() => editCases([c.id], chooseAlg(c, alg))}
               />
               <span className="alg">{alg}</span>
             </label>
-            <span className="text-xs text-muted-foreground">{mine ? "Mine" : "JPerm"}</span>
-            {mine && canWrite && (
-              <button
-                className="btn min-h-8 px-2 text-xs"
+            {mine ? (
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   if (window.confirm(`Remove ${alg}?`)) editCases([c.id], removeAlg(c, alg));
                 }}
               >
                 Remove
-              </button>
+              </Button>
+            ) : (
+              <span className="px-2.5 text-xs text-muted-foreground">JPerm</span>
             )}
           </li>
         ))}
       </ul>
-      {canWrite && c.algs.length >= MAX_ALGS && (
-        <p className="text-xs text-muted-foreground">The list is full. Saving another drops the oldest.</p>
+      {c.algs.length >= MAX_ALGS && (
+        <p className="text-xs text-muted-foreground">
+          The list is full. Saving another drops the oldest.
+        </p>
       )}
     </section>
   );
@@ -183,8 +387,11 @@ function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
   const stats = useMemo(() => summarize(mine.map(resultOf)), [mine]);
   const name = (id: string) => sessions.find((s) => s.id === id)?.name;
   return (
-    <section className="panel flex flex-col gap-2 text-sm" data-testid="log">
-      <h2 className="text-base font-semibold">Times</h2>
+    <Card data-testid="log">
+      <CardHeader>
+        <CardTitle>Times</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
       {mine.length === 0 ? (
         <p className="text-muted-foreground">No times for this case yet.</p>
       ) : (
@@ -210,106 +417,7 @@ function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
           {mine.length > LOG_SIZE && <p className="text-xs text-muted-foreground">{`Latest ${LOG_SIZE} shown.`}</p>}
         </>
       )}
-    </section>
-  );
-}
-
-function Editor({ c }: { c: Case }) {
-  const [alg, setAlg] = useState("");
-  const [name, setName] = useState(c.displayName);
-  const [notes, setNotes] = useState(c.notes);
-  const [warning, setWarning] = useState("");
-  const [saved, setSaved] = useState("");
-
-  function store(value: string, message: string) {
-    editCases([c.id], saveAlg(c, value));
-    setAlg("");
-    setWarning("");
-    setSaved(message);
-  }
-  async function checkAndSave() {
-    const value = alg.trim();
-    setSaved("");
-    if (!value) return;
-    const check = await checkSameCase(c.set, value, c.jpermAlg);
-    if (check.ok) store(value, "Alg saved. It solves this case.");
-    else setWarning(check.message);
-  }
-  function saveName() {
-    const value = name.trim() || c.jpermName;
-    setName(value);
-    if (value !== c.displayName) editCases([c.id], { displayName: value });
-  }
-
-  return (
-    <section className="panel flex flex-col gap-4">
-      <StatusPicker status={c.status} onChange={(status) => editCases([c.id], { status })} />
-      <div className="flex flex-col gap-2">
-        <label className="flex flex-col gap-1 text-sm">
-          Add my alg
-          <input
-            className="field font-mono"
-            value={alg}
-            placeholder={c.jpermAlg}
-            maxLength={500}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            onChange={(e) => {
-              setAlg(e.target.value);
-              setWarning("");
-              setSaved("");
-            }}
-            onKeyDown={(e) => e.key === "Enter" && void checkAndSave()}
-          />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" disabled={!alg.trim()} onClick={() => void checkAndSave()}>
-            Save alg
-          </button>
-        </div>
-        {warning && (
-          <div
-            role="alert"
-            className="flex flex-col items-start gap-2 rounded-lg border border-warning p-3 text-sm text-warning"
-          >
-            <p>{`Warning: ${warning}`}</p>
-            <button
-              className="btn"
-              onClick={() => store(alg.trim(), "Alg saved anyway.")}
-            >
-              Save anyway
-            </button>
-          </div>
-        )}
-        {saved && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {saved}
-          </p>
-        )}
-      </div>
-      <label className="flex flex-col gap-1 text-sm">
-        Display name
-        <input
-          className="field"
-          value={name}
-          maxLength={100}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={saveName}
-          onKeyDown={(e) => e.key === "Enter" && saveName()}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Notes
-        <textarea
-          className="field"
-          rows={4}
-          maxLength={5000}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => notes !== c.notes && editCases([c.id], { notes })}
-        />
-      </label>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

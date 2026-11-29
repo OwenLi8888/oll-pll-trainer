@@ -221,6 +221,36 @@ test("library filters, sticky row and bulk selection", async ({ page }) => {
   }
 });
 
+test("case page: chips fill the editor and arrow keys move", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/algs/PLL-Aa`);
+  await expect(page.getByTestId("seen")).toHaveText("Not seen in the trainer yet");
+  const editor = page.getByLabel("Add my alg");
+  const algs = page.getByTestId("algs").getByRole("radio");
+  await expect(algs).toHaveCount(1);
+  await page.getByRole("button", { name: /^Copy to editor: y2 x'/ }).click();
+  await expect(editor).toHaveValue(/^y2 x' R2 D2/);
+  await page.keyboard.press("ArrowRight"); // moves the cursor, not the page
+  await expect(page).toHaveURL(/PLL-Aa$/);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("It solves this case")).toBeVisible();
+  await expect(algs).toHaveCount(2);
+  await expect(page.getByTestId("angle-alg")).toHaveText(/^y2 x'/);
+  await page.getByRole("button", { name: "Reset to JPerm" }).click();
+  await expect(algs.first()).toBeChecked();
+  await expect(algs).toHaveCount(2); // the other one is kept
+  await page.getByRole("radio", { name: "Learning" }).click();
+  await expect(page.getByText("Aa → Learning")).toBeVisible();
+
+  await page.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/PLL-Ab$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ab");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(/PLL-Aa$/);
+  await expect(page.getByRole("radio", { name: "Learning" })).toBeChecked();
+});
+
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
   await login(page);
   const card = page.getByTestId("OLL-5");
@@ -237,7 +267,7 @@ test("the box switches status, except the cube and the edit link", async ({ page
   await expect(card).toHaveAttribute("data-status", "white");
   await card.getByRole("link").click();
   await expect(page).toHaveURL(/\/algs\/OLL-5$/);
-  await expect(page.getByRole("button", { name: "Don't know" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Don't know" })).toBeChecked();
 });
 
 test("trainer filters, shortcuts, timer and saved settings", async ({ page }) => {
