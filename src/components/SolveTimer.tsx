@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatResult, MAX_SOLVE_MS } from "@/lib/times";
+import { formatResult, formatSolve, MAX_SOLVE_MS, type Solve } from "@/lib/times";
 
 type Phase = "idle" | "holding" | "ready" | "running" | "stopped";
 
@@ -13,7 +13,7 @@ const HINT: Record<Phase, string> = {
   idle: "Hold space or this box, let go to start",
   holding: "Keep holding",
   ready: "Let go to start",
-  running: "Any key or tap stops. Esc cancels.",
+  running: "Any key or tap stops. Esc is a DNF.",
   stopped: "Saved",
 };
 const COLOR: Record<Phase, string> = {
@@ -25,14 +25,23 @@ const COLOR: Record<Phase, string> = {
 };
 
 /** Hold to arm, release to start, press anything to stop. */
-export function SolveTimer({ lastMs, onSolve }: { lastMs: number | null; onSolve: (ms: number) => void }) {
+export function SolveTimer({
+  last,
+  showTime,
+  onSolve,
+}: {
+  last: Solve | undefined;
+  /** Show the clock while it runs. The result shows either way. */
+  showTime: boolean;
+  onSolve: (ms: number, dnf: boolean) => void;
+}) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(0);
   const onSolveRef = useRef(onSolve);
   useEffect(() => {
     onSolveRef.current = onSolve;
   }, [onSolve]);
-  const machine = useRef<{ press: () => void; release: () => void; abort: () => void } | null>(null);
+  const machine = useRef<{ press: (dnf?: boolean) => void; release: () => void; abort: () => void } | null>(null);
 
   useEffect(() => {
     let current: Phase = "idle";
@@ -52,16 +61,17 @@ export function SolveTimer({ lastMs, onSolve }: { lastMs: number | null; onSolve
       cancelAnimationFrame(frame);
       go("idle");
     };
-    const press = () => {
+    const press = (dnf = false) => {
       if (current === "idle") {
         go("holding");
         wait = setTimeout(() => go("ready"), HOLD_MS);
       } else if (current === "running") {
         const ms = Math.round(performance.now() - startedAt);
         cancelAnimationFrame(frame);
+        setShown(ms);
         go("stopped");
         wait = setTimeout(() => go("idle"), SETTLE_MS);
-        if (ms <= MAX_SOLVE_MS) onSolveRef.current(ms);
+        if (ms <= MAX_SOLVE_MS) onSolveRef.current(ms, dnf);
       }
     };
     const release = () => {
@@ -85,8 +95,7 @@ export function SolveTimer({ lastMs, onSolve }: { lastMs: number | null; onSolve
         e.preventDefault();
         e.stopImmediatePropagation();
         if (e.repeat || current === "stopped") return;
-        if (e.key === "Escape") abort();
-        else press();
+        press(e.key === "Escape");
         return;
       }
       if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
@@ -140,7 +149,15 @@ export function SolveTimer({ lastMs, onSolve }: { lastMs: number | null; onSolve
         onPointerCancel={() => machine.current?.abort()}
       >
         <span className="font-mono text-5xl font-semibold tabular-nums">
-          {busy ? formatResult(shown) : armed ? "0.00" : formatResult(lastMs ?? 0)}
+          {phase === "running"
+            ? showTime
+              ? formatResult(shown)
+              : "Solving"
+            : armed
+              ? "0.00"
+              : last
+                ? formatSolve(last)
+                : "0.00"}
         </span>
         <span className="text-xs text-muted">{HINT[phase]}</span>
       </div>

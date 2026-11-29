@@ -36,15 +36,28 @@ export default function TrainPage() {
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <h1 className="sr-only">Trainer</h1>
       {canWrite && (
-        <label className="flex min-h-9 items-center justify-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={settings.timer}
-            onChange={() => saveTrainer({ ...settings, timer: !settings.timer })}
-          />
-          Solve timer
-        </label>
+        <div className="flex flex-wrap justify-center gap-x-6 text-sm font-medium">
+          <label className="flex min-h-9 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={settings.timer}
+              onChange={() => saveTrainer({ ...settings, timer: !settings.timer })}
+            />
+            Solve timer
+          </label>
+          {settings.timer && (
+            <label className="flex min-h-9 items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={settings.showTime}
+                onChange={() => saveTrainer({ ...settings, showTime: !settings.showTime })}
+              />
+              Show time while solving
+            </label>
+          )}
+        </div>
       )}
       <Session key={poolKey} cases={cases} settings={settings} canWrite={canWrite} />
       <Settings settings={settings} onChange={saveTrainer} />
@@ -199,7 +212,7 @@ function Session({
       </div>
       <p className="hidden text-center text-xs text-muted md:block">
         {timing
-          ? "Hold space, then let go: start. Any key: stop. Esc: cancel. A: show alg. 1, 2, 3: set status."
+          ? "Hold space, then let go: start. Any key: stop. Esc: DNF. A: show alg. 1, 2, 3: set status."
           : "Space: next. A: show alg. P: pause. 1, 2, 3: set status."}
       </p>
     </section>
@@ -237,9 +250,10 @@ function TimerPanel({
   return (
     <div className="flex flex-col gap-2">
       <SolveTimer
-        lastMs={last ? last.ms : null}
-        onSolve={(ms) => {
-          addSolve({ caseId, sessionId, ms });
+        last={last}
+        showTime={settings.showTime}
+        onSolve={(ms, dnf) => {
+          addSolve({ caseId, sessionId, ms, ...(dnf ? { penalty: "DNF" } : {}) });
           onDone();
         }}
       />

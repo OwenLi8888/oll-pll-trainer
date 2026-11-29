@@ -231,24 +231,40 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   const progress = page.getByTestId("progress");
   await expect(progress).toHaveText("1 / 78 in this round");
 
-  // A quick tap does not start, and Esc cancels without recording.
+  // A quick tap does not start. Esc records a DNF, with the running clock hidden.
   await page.keyboard.press("Space");
   await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
   await page.keyboard.down("Space");
   await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "ready");
-  await page.keyboard.up("Space");
-  await page.keyboard.press("Escape");
   await expect(page.getByTestId("last-solve")).toHaveCount(0);
+  await page.keyboard.up("Space");
+  await expect(page.getByTestId("timer")).toContainText(/\d\.\d\d/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("last-solve")).toContainText(/Last: DNF\(\d/);
+  await page.getByLabel("Show time while solving").uncheck();
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.down("Space");
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "ready");
+  await page.keyboard.up("Space");
+  await expect(page.getByTestId("timer")).toContainText("Solving");
+  await expect(page.getByTestId("timer")).not.toContainText(/\d\.\d\d/);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("timer")).toContainText(/\d\.\d\d/);
+  page.on("dialog", (d) => void d.accept(d.type() === "prompt" ? "Evening" : undefined));
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
+  for (let i = 0; i < 2; i++)
+    await page.getByTestId("last-solve").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByTestId("last-solve")).toHaveCount(0);
+  await expect(progress).toHaveText("3 / 78 in this round");
 
   await solveOnce(page, 900);
-  await expect(progress).toHaveText("2 / 78 in this round");
+  await expect(progress).toHaveText("4 / 78 in this round");
   await solveOnce(page, 100);
   for (let i = 0; i < 3; i++) await solveOnce(page, 400);
   await page.getByTestId("last-solve").getByRole("button", { name: "+2" }).click();
   await expect(page.getByTestId("last-solve")).toContainText(/Last: 2\.\d\d\+/);
 
   // A new session starts empty; this solve uses the mouse.
-  page.on("dialog", (d) => void d.accept(d.type() === "prompt" ? "Evening" : undefined));
   await page.getByRole("button", { name: "New session" }).click();
   await expect(page.getByLabel("Session", { exact: true })).toHaveValue(/.+/);
   await expect(page.getByTestId("last-solve")).toHaveCount(0);

@@ -84,7 +84,8 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
 ## Times
 
 Turn on **Solve timer** on the Train page. Hold space (or the timer box) until it turns green, let go
-to start, and press any key or tap anywhere to stop. Each time is saved with its case and session.
+to start, and press any key or tap anywhere to stop. Esc stops it as a DNF. The running clock can be
+hidden; the result always shows. Each time is saved with its case and session.
 
 The Times page lists every solve with +2, DNF and delete, shows current and best single, mo3, ao5,
 ao12, ao50 and ao100 plus the mean, and sorts by any column. Filter by session, case or status, or

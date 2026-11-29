@@ -188,7 +188,7 @@ export function saveTrainer(settings: TrainerSettings) {
   else set({ state });
 }
 /** Records a solve and returns its id. */
-export function addSolve(solve: Pick<Solve, "caseId" | "sessionId" | "ms">): string {
+export function addSolve(solve: Pick<Solve, "caseId" | "sessionId" | "ms" | "penalty">): string {
   const id = newId();
   commit({ ...snap.state, solves: { ...snap.state.solves, [id]: { ...solve, at: now() } } });
   return id;
