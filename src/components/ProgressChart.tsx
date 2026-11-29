@@ -56,26 +56,26 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
     setHover(Math.max(0, Math.min(points.length - 1, Math.round(t * (points.length - 1)))));
   };
 
-  if (empty) return <p className="text-sm text-muted">No finished times to draw yet.</p>;
+  if (empty) return <p className="text-sm text-muted-foreground">No finished times to draw yet.</p>;
   return (
     <figure className="chart flex flex-col gap-2" data-testid="chart">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <span className="font-semibold">{title}</span>
-        <span className="flex items-center gap-1 text-muted">
+        <span className="flex items-center gap-1 text-muted-foreground">
           <svg width="10" height="10" aria-hidden>
-            <circle cx="5" cy="5" r="3" className="fill-muted" opacity="0.55" />
+            <circle cx="5" cy="5" r="3" className="fill-muted-foreground" opacity="0.55" />
           </svg>
           Time
         </span>
-        <span className="flex items-center gap-1 text-muted">
+        <span className="flex items-center gap-1 text-muted-foreground">
           <svg width="18" height="10" aria-hidden>
-            <path d="M1 5H17" stroke="var(--series-1)" strokeWidth="2" strokeLinecap="round" />
+            <path d="M1 5H17" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" />
           </svg>
           ao5
         </span>
-        <span className="flex items-center gap-1 text-muted">
+        <span className="flex items-center gap-1 text-muted-foreground">
           <svg width="12" height="12" aria-hidden>
-            <path d="M6 1L11 6L6 11L1 6Z" fill="var(--series-2)" />
+            <path d="M6 1L11 6L6 11L1 6Z" fill="var(--foreground)" />
           </svg>
           Personal best
         </span>
@@ -101,23 +101,23 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
         >
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="stroke-line" />
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="stroke-border" />
               <text
                 x={PAD.left - 8}
                 y={y(t)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-muted text-xs tabular-nums"
+                className="fill-muted-foreground text-xs tabular-nums"
               >
                 {formatResult(t)}
               </text>
             </g>
           ))}
-          <text x={PAD.left} y={HEIGHT - 8} className="fill-muted text-xs">
+          <text x={PAD.left} y={HEIGHT - 8} className="fill-muted-foreground text-xs">
             {`Solve ${offset + 1}`}
           </text>
           {points.length > 1 && (
-            <text x={width - PAD.right} y={HEIGHT - 8} textAnchor="end" className="fill-muted text-xs">
+            <text x={width - PAD.right} y={HEIGHT - 8} textAnchor="end" className="fill-muted-foreground text-xs">
               {`Solve ${all.length}`}
             </text>
           )}
@@ -127,20 +127,20 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
               x2={x(shown)}
               y1={PAD.top}
               y2={HEIGHT - PAD.bottom}
-              className="stroke-muted"
+              className="stroke-muted-foreground"
             />
           )}
           {points.map(
             (p, i) =>
               Number.isFinite(p.result) &&
               !p.best && (
-                <circle key={p.solve.id} cx={x(i)} cy={y(p.result)} r={3} className="fill-muted" opacity={0.55} />
+                <circle key={p.solve.id} cx={x(i)} cy={y(p.result)} r={3} className="fill-muted-foreground" opacity={0.55} />
               ),
           )}
           <path
             d={line}
             fill="none"
-            stroke="var(--series-1)"
+            stroke="var(--primary)"
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -153,8 +153,8 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
                   data-best
                   d="M0 -6L6 0L0 6L-6 0Z"
                   transform={`translate(${x(i)} ${y(p.result)})`}
-                  fill="var(--series-2)"
-                  stroke="var(--panel)"
+                  fill="var(--foreground)"
+                  stroke="var(--card)"
                   strokeWidth={2}
                   paintOrder="stroke"
                 />
@@ -165,15 +165,15 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
               cx={x(shown!)}
               cy={y(point.ao5)}
               r={5}
-              fill="var(--series-1)"
-              stroke="var(--panel)"
+              fill="var(--primary)"
+              stroke="var(--card)"
               strokeWidth={2}
             />
           )}
         </svg>
         {point && (
           <div
-            className="pointer-events-none absolute top-0 z-10 rounded-lg border border-line bg-panel px-3 py-2 text-xs whitespace-nowrap shadow"
+            className="pointer-events-none absolute top-0 z-10 rounded-lg border border-border bg-card px-3 py-2 text-xs whitespace-nowrap shadow"
             style={
               x(shown!) > width / 2
                 ? { right: width - x(shown!) + 10 }
@@ -182,15 +182,15 @@ export function ProgressChart({ solves, title }: { solves: TimedSolve[]; title: 
             data-testid="chart-tip"
           >
             <p className="text-sm font-semibold tabular-nums">{formatSolve(point.solve)}</p>
-            <p className="text-muted tabular-nums">{`ao5 ${formatResult(point.ao5)}`}</p>
-            <p className="text-muted">
+            <p className="text-muted-foreground tabular-nums">{`ao5 ${formatResult(point.ao5)}`}</p>
+            <p className="text-muted-foreground">
               {`Solve ${offset + shown! + 1}, ${new Date(point.solve.at).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
             </p>
             {point.best && <p>Personal best</p>}
           </div>
         )}
       </div>
-      {offset > 0 && <p className="text-xs text-muted">{`Latest ${MAX_POINTS} of ${all.length} solves.`}</p>}
+      {offset > 0 && <p className="text-xs text-muted-foreground">{`Latest ${MAX_POINTS} of ${all.length} solves.`}</p>}
     </figure>
   );
 }

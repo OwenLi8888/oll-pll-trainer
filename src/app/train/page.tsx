@@ -45,7 +45,7 @@ export default function TrainPage() {
     return () => document.documentElement.removeAttribute("data-solving");
   }, [solving]);
 
-  if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
+  if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
   // Any pool change starts a fresh round; status edits made while training do not.
   const poolKey = JSON.stringify([
     settings.sets,
@@ -223,7 +223,7 @@ function Session({
       data-testid="trainer"
       data-sprint={sprint}
     >
-      <p className={`text-center text-sm text-muted ${hide}`} data-testid="progress">
+      <p className={`text-center text-sm text-muted-foreground ${hide}`} data-testid="progress">
         {weights
           ? `Case ${round.step + 1}, picked because: ${round.why}`
           : `${round.index + 1} / ${round.bag.length} in this round`}
@@ -303,7 +303,7 @@ function Session({
           ))}
       </div>
       {!sprint && (
-        <p className={`hidden shrink-0 text-center text-xs text-muted lg:block ${hide}`}>
+        <p className={`hidden shrink-0 text-center text-xs text-muted-foreground lg:block ${hide}`}>
           {timing
             ? "Hold space, let go: start. Any key: stop. Esc: DNF. A: alg. S: sprint. 1, 2, 3: status."
             : "Space: next. A: alg. S: sprint. P: pause. 1, 2, 3: status."}
@@ -339,9 +339,9 @@ function Countdown({
     if (done) onDone();
   }, [done, onDone]);
   return (
-    <div className="h-full overflow-hidden rounded-full bg-line" data-testid="countdown">
+    <div className="h-full overflow-hidden rounded-full bg-border" data-testid="countdown">
       <div
-        className="h-full bg-accent"
+        className="h-full bg-primary"
         style={{ width: `${Math.max(0, 100 - elapsed / (seconds * 10))}%` }}
       />
     </div>
@@ -402,7 +402,7 @@ function Pace({
           </label>
         ))}
       </div>
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         {settings.mode === "auto"
           ? "Starts when you start a sprint."
           : "Off: press space or tap the cube for the next case."}

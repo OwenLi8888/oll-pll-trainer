@@ -76,7 +76,7 @@ export function SortTable<T>({
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums" aria-label={label}>
           <thead>
-            <tr className="border-b border-line text-left">
+            <tr className="border-b border-border text-left">
               {columns.map((c) => (
                 <th
                   key={c.name}
@@ -97,7 +97,7 @@ export function SortTable<T>({
           </thead>
           <tbody>
             {sorted.slice(0, limit).map((row) => (
-              <tr key={rowKey(row)} className="border-b border-line">
+              <tr key={rowKey(row)} className="border-b border-border">
                 {columns.map((c) => (
                   <td key={c.name} className="px-2 py-1.5 whitespace-nowrap">
                     {c.cell(row)}

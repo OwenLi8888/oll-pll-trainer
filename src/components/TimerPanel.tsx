@@ -109,14 +109,14 @@ export function SessionFigures({ mode, settings }: Shared) {
         </p>
       )}
       {last?.splits && (
-        <p className="text-center text-sm text-muted tabular-nums" data-testid="last-splits">
+        <p className="text-center text-sm text-muted-foreground tabular-nums" data-testid="last-splits">
           {last.splits.map((t, i) => `${MODES[mode].stages[i]} ${formatResult(t)}`).join(", ")}
         </p>
       )}
       <dl className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular-nums">
         {figures.map(([name, value]) => (
           <div key={name} className="flex gap-1">
-            <dt className="text-muted">{name}</dt>
+            <dt className="text-muted-foreground">{name}</dt>
             <dd className="font-medium">{value}</dd>
           </div>
         ))}

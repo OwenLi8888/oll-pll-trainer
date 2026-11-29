@@ -208,7 +208,7 @@ export default function TimesPage() {
     return { solveColumns, caseColumns, sessionColumns };
   }, [canWrite, mode, ofCase]);
 
-  if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
+  if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
       <h1 className="text-2xl font-semibold">Times</h1>
@@ -282,7 +282,7 @@ export default function TimesPage() {
           <ProgressChart solves={shown} title="Progress" />
         </section>
       ) : tab !== "By session" && shown.length === 0 ? (
-        <p className="text-muted">
+        <p className="text-muted-foreground">
           No times here yet.
         </p>
       ) : tab === "Solves" ? (
@@ -327,7 +327,7 @@ function WeakCases({ solves }: { solves: TimedSolve[] }) {
   const byId = new Map(cases.map((c) => [c.id, c]));
   if (weak.length === 0)
     return (
-      <p className="text-muted">
+      <p className="text-muted-foreground">
         Nothing weak yet. A case is listed once it has at least two times and they are slow, uneven,
         failed or old.
       </p>
@@ -343,7 +343,7 @@ function WeakCases({ solves }: { solves: TimedSolve[] }) {
                 {caseName(c)}
               </Link>
               <StatusChip status={c.status} name={c.displayName} />
-              <span className="text-muted">{n.reason}</span>
+              <span className="text-muted-foreground">{n.reason}</span>
             </li>
           );
         })}
@@ -373,7 +373,7 @@ function Stages({ solves, stages }: { solves: TimedSolve[]; stages: string[] }) 
       <h2 className="font-semibold">{`Stages, from ${count} ${count === 1 ? "solve" : "solves"}`}</h2>
       <table className="w-full text-sm tabular-nums" aria-label="Stages">
         <thead>
-          <tr className="border-b border-line text-left">
+          <tr className="border-b border-border text-left">
             {["Stage", "Best", "Mean", "Current ao5", "Best ao5", "Share of solve"].map((h) => (
               <th key={h} className="py-1 pr-3 font-medium whitespace-nowrap">
                 {h}
@@ -412,7 +412,7 @@ function Stats({ results }: { results: number[] }) {
     <section className="panel grid gap-4 md:grid-cols-2" data-testid="stats">
       <table className="text-sm tabular-nums" aria-label="Averages">
         <thead>
-          <tr className="border-b border-line text-left">
+          <tr className="border-b border-border text-left">
             <th className="py-1 font-medium">Type</th>
             <th className="py-1 font-medium">Current</th>
             <th className="py-1 font-medium">Best</th>
@@ -431,7 +431,7 @@ function Stats({ results }: { results: number[] }) {
       <dl className="grid grid-cols-2 content-start gap-y-1 text-sm tabular-nums">
         {totals.map(([name, value]) => (
           <div key={name} className="contents">
-            <dt className="text-muted">{name}</dt>
+            <dt className="text-muted-foreground">{name}</dt>
             <dd data-testid={`total-${name}`}>{value}</dd>
           </div>
         ))}

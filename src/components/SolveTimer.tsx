@@ -196,7 +196,7 @@ export function SolveTimer({
           !large
             ? "panel min-h-24"
             : active
-              ? "@container fixed inset-0 z-10 bg-bg" // alone, in the middle of the screen
+              ? "@container fixed inset-0 z-10 bg-background" // alone, in the middle of the screen
               : "@container min-h-48 grow"
         } ${COLOR[phase]}`}
         onContextMenu={(e) => e.preventDefault()}
@@ -230,7 +230,7 @@ export function SolveTimer({
             {`(${change > 0 ? "+" : "-"}${formatResult(Math.abs(change))})`}
           </span>
         )}
-        <span className={`text-muted ${large ? "mt-2 text-sm" : "text-xs"}`}>
+        <span className={`text-muted-foreground ${large ? "mt-2 text-sm" : "text-xs"}`}>
           {phase === "running" && staged
             ? marks.length < stages.length - 1
               ? `Any key or tap: ${stages[marks.length]} done. Esc is a DNF.`
@@ -245,7 +245,7 @@ export function SolveTimer({
               <li
                 key={name}
                 aria-current={i === marks.length ? "step" : undefined}
-                className={i === marks.length ? "font-semibold text-ink" : "text-muted"}
+                className={i === marks.length ? "font-semibold text-foreground" : "text-muted-foreground"}
               >
                 {name}
                 {i < marks.length &&

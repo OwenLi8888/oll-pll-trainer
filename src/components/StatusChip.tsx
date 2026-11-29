@@ -8,15 +8,15 @@ export const STATUS_LABEL: Record<Status, string> = {
   green: "Learned",
 };
 export const STATUS_STYLE: Record<Status, string> = {
-  white: "bg-white text-zinc-900 border-zinc-400",
-  yellow: "bg-yellow-300 text-yellow-950 border-yellow-500",
-  green: "bg-green-600 text-white border-green-700",
+  white: "bg-status-white text-status-white-ink border-status-white-line",
+  yellow: "bg-status-yellow text-status-yellow-ink border-status-yellow-line",
+  green: "bg-status-green text-status-green-ink border-status-green-line",
 };
 /** Colors for a whole library box. */
 export const STATUS_CARD: Record<Status, string> = {
-  white: "bg-white text-zinc-900 border-zinc-300",
-  yellow: "bg-yellow-200 text-yellow-950 border-yellow-500",
-  green: "bg-green-300 text-green-950 border-green-700",
+  white: "bg-status-white text-status-white-ink border-status-white-line",
+  yellow: "bg-status-yellow text-status-yellow-ink border-status-yellow-line",
+  green: "bg-status-green text-status-green-ink border-status-green-line",
 };
 export const nextStatus = (s: Status) => STATUSES[(STATUSES.indexOf(s) + 1) % STATUSES.length];
 
@@ -58,7 +58,7 @@ export function StatusPicker({
           aria-pressed={s === status}
           onClick={() => onChange(s)}
           className={`min-h-10 cursor-pointer rounded-full border px-4 text-sm font-semibold ${STATUS_STYLE[s]} ${
-            s === status ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : "opacity-60"
+            s === status ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : "opacity-60"
           }`}
         >
           {STATUS_LABEL[s]}

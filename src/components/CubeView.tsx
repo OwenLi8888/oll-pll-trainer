@@ -111,7 +111,7 @@ export function CubeView({
     <div className={`relative ${className}`} role="img" aria-label={label}>
       <div ref={host} className="absolute inset-0" />
       {failed && (
-        <p className="absolute inset-0 grid place-items-center text-center text-xs text-muted">
+        <p className="absolute inset-0 grid place-items-center text-center text-xs text-muted-foreground">
           Cannot draw this alg
         </p>
       )}

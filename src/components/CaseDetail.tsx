@@ -40,7 +40,7 @@ export function CaseDetail({ id }: { id: string }) {
         </span>
       </div>
       <h1 className="text-2xl font-semibold">{c.displayName}</h1>
-      <p className="mb-4 text-sm text-muted">
+      <p className="mb-4 text-sm text-muted-foreground">
         {`${c.set} #${c.number}, ${c.group}, JPerm name: ${c.jpermName}`}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
@@ -123,7 +123,7 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
       <p className="alg" data-testid="angle-alg" data-turns={turns}>
         {activeAlg(c)}
       </p>
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         {`Drag the cube to orbit. The buttons turn it${canWrite ? " and save the angle" : ""}.`}
       </p>
     </section>
@@ -153,7 +153,7 @@ function Algs({ c, canWrite }: { c: Case; canWrite: boolean }) {
               />
               <span className="alg">{alg}</span>
             </label>
-            <span className="text-xs text-muted">{mine ? "Mine" : "JPerm"}</span>
+            <span className="text-xs text-muted-foreground">{mine ? "Mine" : "JPerm"}</span>
             {mine && canWrite && (
               <button
                 className="btn min-h-8 px-2 text-xs"
@@ -168,7 +168,7 @@ function Algs({ c, canWrite }: { c: Case; canWrite: boolean }) {
         ))}
       </ul>
       {canWrite && c.algs.length >= MAX_ALGS && (
-        <p className="text-xs text-muted">The list is full. Saving another drops the oldest.</p>
+        <p className="text-xs text-muted-foreground">The list is full. Saving another drops the oldest.</p>
       )}
     </section>
   );
@@ -186,7 +186,7 @@ function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
     <section className="panel flex flex-col gap-2 text-sm" data-testid="log">
       <h2 className="text-base font-semibold">Times</h2>
       {mine.length === 0 ? (
-        <p className="text-muted">No times for this case yet.</p>
+        <p className="text-muted-foreground">No times for this case yet.</p>
       ) : (
         <>
           <p className="tabular-nums">
@@ -200,14 +200,14 @@ function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
               .map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <strong className="tabular-nums">{formatSolve(s)}</strong>
-                  <span className="grow text-xs text-muted">
+                  <span className="grow text-xs text-muted-foreground">
                     {`${new Date(s.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}, ${name(s.sessionId)}`}
                   </span>
                   {canWrite && <SolveActions solve={s} />}
                 </li>
               ))}
           </ol>
-          {mine.length > LOG_SIZE && <p className="text-xs text-muted">{`Latest ${LOG_SIZE} shown.`}</p>}
+          {mine.length > LOG_SIZE && <p className="text-xs text-muted-foreground">{`Latest ${LOG_SIZE} shown.`}</p>}
         </>
       )}
     </section>
@@ -271,11 +271,11 @@ function Editor({ c }: { c: Case }) {
         {warning && (
           <div
             role="alert"
-            className="flex flex-col items-start gap-2 rounded-lg border border-amber-500 bg-amber-100 p-3 text-sm text-amber-950"
+            className="flex flex-col items-start gap-2 rounded-lg border border-warning p-3 text-sm text-warning"
           >
             <p>{`Warning: ${warning}`}</p>
             <button
-              className="btn border-amber-700 bg-white text-amber-950"
+              className="btn"
               onClick={() => store(alg.trim(), "Alg saved anyway.")}
             >
               Save anyway
@@ -283,7 +283,7 @@ function Editor({ c }: { c: Case }) {
           </div>
         )}
         {saved && (
-          <p role="status" className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted-foreground">
             {saved}
           </p>
         )}

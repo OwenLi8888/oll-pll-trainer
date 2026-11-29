@@ -48,7 +48,7 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
       />
       <table className="w-full text-center tabular-nums" aria-label="Session averages">
         <thead>
-          <tr className="border-b border-line">
+          <tr className="border-b border-border">
             <td />
             <th className="py-0.5 font-medium">current</th>
             <th className="py-0.5 font-medium">best</th>
@@ -64,7 +64,7 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
           ))}
         </tbody>
       </table>
-      <p className="border-y border-line py-1 text-center font-semibold tabular-nums">
+      <p className="border-y border-border py-1 text-center font-semibold tabular-nums">
         {`solves ${stats.solved}/${stats.count}, mean ${formatResult(stats.mean)}`}
       </p>
       <div
@@ -75,9 +75,9 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
         aria-label="Times, newest first"
       >
         <table className="w-full text-center tabular-nums">
-          <thead className="sticky top-0 bg-panel">
+          <thead className="sticky top-0 bg-card">
             <tr>
-              <th className="py-1 font-medium text-muted">#</th>
+              <th className="py-1 font-medium text-muted-foreground">#</th>
               <th className="py-1 font-medium">time</th>
               <th className="py-1 font-medium">ao5</th>
               <th className="py-1 font-medium">ao12</th>
@@ -86,13 +86,13 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
           <tbody>
             {list.map(({ solve, n, result, ao5, ao12 }) => (
               <Fragment key={solve.id}>
-                <tr className="border-t border-line">
-                  <td className="text-muted">{n}</td>
+                <tr className="border-t border-border">
+                  <td className="text-muted-foreground">{n}</td>
                   <td>
                     <button
                       className={`min-h-7 w-full cursor-pointer ${
                         result === stats.best && Number.isFinite(result)
-                          ? "font-bold text-orange-700 dark:text-orange-400"
+                          ? "font-bold text-primary"
                           : ""
                       }`}
                       aria-expanded={open === solve.id}
@@ -110,7 +110,7 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
                       <span className="flex flex-col items-center gap-1">
                         <SolveActions solve={solve} />
                         {solve.splits && (
-                          <span className="text-xs text-muted">
+                          <span className="text-xs text-muted-foreground">
                             {solve.splits
                               .map((t, i) => `${MODES[mode].stages[i]} ${formatResult(t)}`)
                               .join(", ")}
@@ -125,7 +125,7 @@ export function SessionSidebar({ mode, settings }: { mode: Mode; settings: Train
             ))}
           </tbody>
         </table>
-        {list.length === 0 && <p className="py-2 text-center text-muted">No times yet.</p>}
+        {list.length === 0 && <p className="py-2 text-center text-muted-foreground">No times yet.</p>}
       </div>
       <Link href="/times" className="text-center text-xs underline">
         All times and graphs

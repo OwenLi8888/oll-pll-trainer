@@ -42,7 +42,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <section className="panel flex flex-col gap-3">
         <h2 className="font-semibold">Backup</h2>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           A backup holds your statuses, algs, names, notes, times, sessions and trainer settings.
           Importing one adds its times and keeps the ones you have. Keep it out of any public folder.
         </p>

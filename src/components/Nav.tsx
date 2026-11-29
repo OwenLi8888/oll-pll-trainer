@@ -23,19 +23,19 @@ function NavBar({ path }: { path: string }) {
     ...(canWrite ? [["/import", "Import"], ["/settings", "Settings"]] : []),
   ];
   return (
-    <header className="border-b border-line bg-panel">
+    <header className="border-b border-border bg-card">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
         {links.map(([href, text]) => (
           <Link
             key={href}
             href={href}
             aria-current={path.startsWith(href) ? "page" : undefined}
-            className="py-2 font-medium text-muted aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-8"
+            className="py-2 font-medium text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:underline-offset-8"
           >
             {text}
           </Link>
         ))}
-        <span className="ml-auto text-xs text-muted" role="status">
+        <span className="ml-auto text-xs text-muted-foreground" role="status">
           {SYNC_TEXT[sync]}
         </span>
         {canWrite ? (

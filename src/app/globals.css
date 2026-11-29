@@ -1,40 +1,152 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  color-scheme: light dark;
-  --bg: #fafafa;
-  --panel: #ffffff;
-  --ink: #18181b;
-  --muted: #5f5f69;
-  --line: #d4d4d8;
-  --accent: #1d4ed8;
-  --series-1: #257de0;
-  --series-2: #f47230;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c0c0e;
-    --panel: #18181b;
-    --ink: #f4f4f5;
-    --muted: #a1a1aa;
-    --line: #3f3f46;
-    --accent: #3b82f6;
-    --series-1: #338ced;
-    --series-2: #e76624;
+@custom-variant dark (&:is(.dark *));
+
+/* State variants used by the shadcn/ui components, from shadcn/tailwind.css. */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
   }
 }
-@theme inline {
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-accent: var(--accent);
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
 }
-html {
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+/* Neutral chrome and one quiet accent. Saturated color is for stickers and the three statuses. */
+:root {
+  color-scheme: light;
+  --background: #f8f8f6;
+  --foreground: #1b1b1d;
+  --card: #ffffff;
+  --card-foreground: #1b1b1d;
+  --popover: #ffffff;
+  --popover-foreground: #1b1b1d;
+  --primary: #34527e;
+  --primary-foreground: #ffffff;
+  --secondary: #ededea;
+  --secondary-foreground: #1b1b1d;
+  --muted: #ededea;
+  --muted-foreground: #5e5e63;
+  --accent: #ededea;
+  --accent-foreground: #1b1b1d;
+  --destructive: #b3261e;
+  --border: #dcdcd8;
+  --input: #c9c9c4;
+  --ring: #5f7ca8;
+  --radius: 0.5rem;
+  --warning: #7a4b00;
   --nav-h: 57px;
+
+  /* Tune the statuses here. The same in both themes, each with text that reads on it. */
+  --status-white: #ffffff;
+  --status-white-ink: #1b1b1d;
+  --status-white-line: #85858a;
+  --status-yellow: #f3c13a;
+  --status-yellow-ink: #332500;
+  --status-yellow-line: #a87b00;
+  --status-green: #4dbb74;
+  --status-green-ink: #06240f;
+  --status-green-line: #23793f;
 }
+.dark {
+  color-scheme: dark;
+  --background: #0e0e10;
+  --foreground: #ececea;
+  --card: #17171a;
+  --card-foreground: #ececea;
+  --popover: #1b1b1e;
+  --popover-foreground: #ececea;
+  --primary: #8fb0e0;
+  --primary-foreground: #0d1626;
+  --secondary: #26262a;
+  --secondary-foreground: #ececea;
+  --muted: #26262a;
+  --muted-foreground: #a2a2a6;
+  --accent: #26262a;
+  --accent-foreground: #ececea;
+  --destructive: #f2948c;
+  --border: #2d2d31;
+  --input: #414146;
+  --ring: #7391be;
+  --warning: #e3b566;
+}
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-warning: var(--warning);
+  --color-status-white: var(--status-white);
+  --color-status-white-ink: var(--status-white-ink);
+  --color-status-white-line: var(--status-white-line);
+  --color-status-yellow: var(--status-yellow);
+  --color-status-yellow-ink: var(--status-yellow-ink);
+  --color-status-yellow-line: var(--status-yellow-line);
+  --color-status-green: var(--status-green);
+  --color-status-green-ink: var(--status-green-ink);
+  --color-status-green-line: var(--status-green-line);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+}
+
 /* Set by the trainer: a sprint takes the whole window, a running solve only blanks the rest. */
 html[data-sprint] {
   --nav-h: 0px;
@@ -45,22 +157,41 @@ html[data-sprint] header {
 html[data-solving] header {
   visibility: hidden;
 }
-body {
-  background: var(--bg);
-  color: var(--ink);
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  /* Light text on dark looks thinner, so it gets a little more weight. */
+  .dark body {
+    font-weight: 450;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-panel px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-input bg-card px-3 py-1 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-transparent bg-accent text-white;
+    @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/85;
   }
   .field {
-    @apply min-h-10 w-full rounded-lg border border-line bg-panel px-3 py-1.5;
+    @apply min-h-9 w-full rounded-lg border border-input bg-card px-3 py-1;
   }
   .panel {
-    @apply rounded-xl border border-line bg-panel p-4;
+    @apply rounded-xl border bg-card p-4;
   }
   .range-vertical {
     writing-mode: vertical-lr;
@@ -70,9 +201,14 @@ body {
     @apply font-mono text-sm break-words;
   }
 }
-@layer base {
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

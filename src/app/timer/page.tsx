@@ -38,7 +38,7 @@ async function makeScramble(mode: TimerMode, pool: Case[], cases: Case[], settin
 
 export default function TimerPage() {
   const { cases, trainerSettings: settings, canWrite, sync } = useStore();
-  if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
+  if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
   return (
     // On a laptop everything fits the window; only the list of times scrolls.
     <main className="p-3 lg:h-[calc(100dvh-var(--nav-h))] lg:overflow-hidden">
@@ -46,7 +46,7 @@ export default function TimerPage() {
       {canWrite ? (
         <Solving cases={cases} settings={settings} />
       ) : (
-        <p className="text-muted">Log in to use the timer.</p>
+        <p className="text-muted-foreground">Log in to use the timer.</p>
       )}
     </main>
   );
@@ -182,7 +182,7 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
               </span>
             )}
           </div>
-          <p className="min-h-5 text-sm text-muted tabular-nums" data-testid="last-splits">
+          <p className="min-h-5 text-sm text-muted-foreground tabular-nums" data-testid="last-splits">
             {last?.splits?.map((t, i) => `${info.stages[i]} ${formatResult(t)}`).join(", ")}
           </p>
         </div>
@@ -191,7 +191,7 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
           role="group"
           aria-label="Timer settings"
         >
-          <span className="text-muted">{info.how}</span>
+          <span className="text-muted-foreground">{info.how}</span>
           {check("Show time while solving", settings.showTime, () =>
             set({ showTime: !settings.showTime }),
           )}

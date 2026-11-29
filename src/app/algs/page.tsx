@@ -96,7 +96,7 @@ export default function LibraryPage() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>{shown.length} shown</span>
         {canWrite && <span>Click a cube to rotate it. Click the rest of the box to switch status.</span>}
         <span className="flex flex-wrap gap-3">
@@ -164,7 +164,7 @@ export default function LibraryPage() {
           </li>
         ))}
       </ul>
-      {shown.length === 0 && <p className="text-muted">No cases match these filters.</p>}
+      {shown.length === 0 && <p className="text-muted-foreground">No cases match these filters.</p>}
     </main>
   );
 }

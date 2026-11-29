@@ -46,7 +46,7 @@ export default function ImportPage() {
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
       <h1 className="text-2xl font-semibold">Import algs</h1>
-      <p className="text-sm text-muted">
+      <p className="text-sm text-muted-foreground">
         Paste CSV lines as set,number,alg,name (name is optional), or a JSON list of objects with
         the same fields.
       </p>
@@ -72,13 +72,13 @@ export default function ImportPage() {
         <section className="panel flex flex-col gap-3" data-testid="preview">
           <p>{`${preview.total} rows read, ${preview.changes.length} would change, ${preview.errors.length} skipped.`}</p>
           {preview.errors.map((e) => (
-            <p key={e} className="text-sm text-red-600 dark:text-red-400">
+            <p key={e} className="text-sm text-destructive">
               {e}
             </p>
           ))}
           <ul className="flex flex-col gap-3">
             {preview.changes.map(({ target, alg, name, warning }) => (
-              <li key={target.id} className="border-t border-line pt-3 text-sm">
+              <li key={target.id} className="border-t border-border pt-3 text-sm">
                 <p className="font-semibold">
                   {target.id}
                   {name !== undefined && name !== target.displayName &&
@@ -86,12 +86,12 @@ export default function ImportPage() {
                 </p>
                 {alg !== activeAlg(target) && (
                   <>
-                    <p className="alg text-red-700 dark:text-red-400">{`- ${activeAlg(target)}`}</p>
-                    <p className="alg text-green-700 dark:text-green-400">{`+ ${alg}`}</p>
+                    <p className="alg text-destructive">{`- ${activeAlg(target)}`}</p>
+                    <p className="alg text-foreground">{`+ ${alg}`}</p>
                   </>
                 )}
                 {warning && (
-                  <p className="text-amber-700 dark:text-amber-400">{`Warning: ${warning}`}</p>
+                  <p className="text-warning">{`Warning: ${warning}`}</p>
                 )}
               </li>
             ))}
