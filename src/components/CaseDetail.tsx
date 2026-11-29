@@ -6,6 +6,7 @@ import type { TwistyPlayer } from "cubing/twisty";
 import { CubeView } from "@/components/CubeView";
 import { StatusChip, StatusPicker } from "@/components/StatusChip";
 import { aufOf, checkSameCase } from "@/lib/cube";
+import { ProgressChart } from "@/components/ProgressChart";
 import { SolveActions } from "@/components/SolveActions";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
@@ -191,6 +192,7 @@ function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
           <p className="tabular-nums">
             {`${stats.count} solves, best ${formatResult(stats.best)}, mean ${formatResult(stats.mean)}, best ao5 ${formatResult(stats.bestAo5)}`}
           </p>
+          {mine.length > 1 && <ProgressChart solves={mine} title="Progress" />}
           <ol className="flex flex-col gap-1">
             {mine
               .slice(-LOG_SIZE)

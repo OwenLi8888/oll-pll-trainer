@@ -375,6 +375,39 @@ test("weak cases can be practised", async ({ page }) => {
   await expect(page.getByTestId("progress")).toHaveText("1 / 78 in this round");
 });
 
+test("progress graph", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  const ms = [4000, 3500, 3800, 3000, 4200, 3300, 2900, 3600, 3100, 2700, 3400, 2500];
+  const solves = Object.fromEntries(
+    ms.map((t, i) => [
+      `s${String(i).padStart(2, "0")}`,
+      {
+        caseId: "PLL-T",
+        sessionId: "default",
+        ms: t,
+        at: new Date(Date.now() - (20 - i) * 3600000).toISOString(),
+        ...(i === 4 ? { penalty: "DNF" } : {}),
+      },
+    ]),
+  );
+  await page.request.put(`${PRIVATE}/api/state`, { data: { version: 1, cases: {}, solves } });
+  await page.goto(`${PRIVATE}/times`);
+  await page.getByRole("button", { name: "Graph" }).click();
+  const chart = page.getByTestId("chart");
+  await expect(chart.locator("[data-best]")).toHaveCount(6);
+  await chart.locator("svg[role=img]").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId("chart-tip")).toContainText("2.50");
+  await expect(page.getByTestId("chart-tip")).toContainText("Personal best");
+  await chart.locator("svg[role=img]").hover({ position: { x: 60, y: 100 } });
+  await expect(page.getByTestId("chart-tip")).toContainText("Solve 1,");
+  await page.goto(`${PRIVATE}/algs/PLL-T`);
+  await expect(page.getByTestId("chart")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("import preview and backup round trip", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/import`);

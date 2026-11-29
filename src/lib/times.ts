@@ -120,6 +120,32 @@ export const formatSolve = (s: Pick<Solve, "ms" | "penalty">) =>
     ? `DNF(${formatResult(s.ms)})`
     : formatResult(resultOf(s)) + (s.penalty === "+2" ? "+" : "");
 
+/** For the graph: each solve with the ao5 ending there, and whether it beat every earlier one. */
+export function progress<T extends Pick<Solve, "ms" | "penalty">>(solves: T[]) {
+  const results = solves.map(resultOf);
+  const ao5 = rolling(results, 5, averageOf);
+  let bestSoFar = Infinity;
+  return solves.map((solve, i) => {
+    const isBest = results[i] < bestSoFar;
+    if (isBest) bestSoFar = results[i];
+    return { solve, result: results[i], ao5: ao5[i], best: isBest };
+  });
+}
+
+/** Round axis values, in ms, that cover every value. */
+export function chartTicks(values: number[], count = 4): number[] {
+  if (!values.length) return [];
+  const low = values.reduce((a, b) => Math.min(a, b));
+  const high = values.reduce((a, b) => Math.max(a, b));
+  const rough = Math.max((high - low) / count, 50);
+  const unit = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * unit).find((s) => s >= rough)!;
+  const first = Math.floor(low / step) * step;
+  const ticks = [];
+  for (let t = first; t < high + step; t += step) ticks.push(t);
+  return ticks.length > 1 ? ticks : [first, first + step];
+}
+
 export type SortValue = string | number | null;
 /** For Array.sort. Missing values stay at the bottom in both directions. */
 export function compareValues(a: SortValue, b: SortValue, descending: boolean): number {

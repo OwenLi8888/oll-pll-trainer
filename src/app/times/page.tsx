@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ProgressChart } from "@/components/ProgressChart";
 import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SortTable, type Column } from "@/components/SortTable";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/times";
 import { STATUSES, type Case, type Status } from "@/lib/types";
 
-const TABS = ["Solves", "By case", "By session", "Weak cases"] as const;
+const TABS = ["Solves", "By case", "By session", "Graph", "Weak cases"] as const;
 type Tab = (typeof TABS)[number];
 
 type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
@@ -228,6 +229,10 @@ export default function TimesPage() {
       </div>
       {tab === "Weak cases" ? (
         <WeakCases solves={shown} />
+      ) : tab === "Graph" ? (
+        <section className="panel">
+          <ProgressChart solves={shown} title="Progress" />
+        </section>
       ) : tab !== "By session" && shown.length === 0 ? (
         <p className="text-muted">
           No times here yet. Turn on the solve timer on the{" "}

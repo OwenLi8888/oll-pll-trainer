@@ -3,10 +3,12 @@ import { buildTimes, emptyState, isAhead, mergeStates, parseState, restoreBackup
 import {
   averageOf,
   averages,
+  chartTicks,
   compareValues,
   formatResult,
   formatSolve,
   meanOf,
+  progress,
   resultOf,
   summarize,
   type Solve,
@@ -45,6 +47,23 @@ describe("statistics", () => {
     expect(summarize([2, DNF, 4])).toMatchObject({ solved: 2, mean: 3, worst: DNF, bestMo3: DNF, bestAo5: null });
     expect(summarize([])).toMatchObject({ count: 0, best: null, mean: null });
     expect(averages([3, 1, 2])[0]).toEqual({ name: "single", current: 2, best: 1 });
+  });
+  it("marks personal bests and ao5 for the graph", () => {
+    const p = progress([3, 2, 5, 2, 1].map((s) => solve({ ms: s * 1000 })));
+    expect(p.map((x) => x.best)).toEqual([true, true, false, false, true]);
+    expect(p.map((x) => x.ao5 === null)).toEqual([true, true, true, true, false]);
+    expect(progress([solve({ penalty: "DNF" })])[0].best).toBe(false);
+  });
+  it("makes round axis values that cover the data", () => {
+    for (const data of [[1000, 5000], [1234], [850, 870], [12000, 95000], [0, 0]]) {
+      const t = chartTicks(data);
+      expect(t[0]).toBeLessThanOrEqual(Math.min(...data));
+      expect(t.at(-1)!).toBeGreaterThanOrEqual(Math.max(...data));
+      expect(t.length).toBeGreaterThan(1);
+      expect(t.length).toBeLessThan(8);
+    }
+    expect(chartTicks([1000, 5000])).toEqual([1000, 2000, 3000, 4000, 5000]);
+    expect(chartTicks([])).toEqual([]);
   });
   it("formats and sorts", () => {
     expect(formatResult(12345)).toBe("12.34");
