@@ -10,7 +10,7 @@ import { SortTable, type Column } from "@/components/SortTable";
 import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
 import { ALL_MODES, MODES, type Mode } from "@/lib/modes";
 import { weakest } from "@/lib/practice";
-import { activeAlg, type TimedSolve } from "@/lib/state";
+import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
 import { editCases, saveTrainer, useStore } from "@/lib/store";
 import {
   averages,
@@ -52,10 +52,6 @@ const summaryColumns = <T extends { stats: Summary }>(): Column<T>[] =>
     value: (r) => r.stats[key],
     cell: (r) => formatResult(r.stats[key]),
   }));
-
-/** "OLL 32", "PLL T". */
-const caseName = (c: Case) =>
-  c.displayName.startsWith(c.set) ? c.displayName : `${c.set} ${c.displayName}`;
 
 function groupSolves(solves: TimedSolve[], key: (s: TimedSolve) => string) {
   const groups = new Map<string, number[]>();

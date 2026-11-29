@@ -95,6 +95,10 @@ export function buildTimes(state: AppState) {
   return { sessions, solves };
 }
 
+/** "OLL 32", "PLL T". */
+export const caseName = (c: Case) =>
+  c.displayName.startsWith(c.set) ? c.displayName : `${c.set} ${c.displayName}`;
+
 export const activeAlg = (c: Case) => c.myAlg ?? c.jpermAlg;
 
 const newer = <T extends { updatedAt: string }>(a: T, b: T) => (b.updatedAt > a.updatedAt ? b : a);

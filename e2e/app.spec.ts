@@ -89,10 +89,10 @@ test("edits survive refresh and reach a second device", async ({ page, browser }
   const chip = page.getByTestId("PLL-T").getByRole("button", { name: /Change status/ });
   await chip.click();
   await chip.click();
-  await expect(page.getByTestId("count-PLL")).toHaveText("PLL: 1 green, 0 yellow, 20 white");
+  await expect(page.getByTestId("count-PLL")).toHaveText("1 green, 0 yellow, 20 white");
   await wait;
   await page.reload();
-  await expect(page.getByTestId("count-PLL")).toHaveText("PLL: 1 green, 0 yellow, 20 white");
+  await expect(page.getByTestId("count-PLL")).toHaveText("1 green, 0 yellow, 20 white");
 
   await page.goto(`${PRIVATE}/algs/PLL-T`);
   const alg = page.getByLabel("My alg");
@@ -170,13 +170,64 @@ test("theme follows the system until it is switched", async ({ page }) => {
   expect((await page.locator("header").boundingBox())!.height).toBe(49);
 });
 
+test("library filters, sticky row and bulk selection", async ({ page }) => {
+  await login(page);
+  const cards = page.locator("main li");
+  await expect(cards).toHaveCount(78);
+  await page.getByRole("tab", { name: "PLL" }).click();
+  await expect(cards).toHaveCount(21);
+  await page.getByRole("tab", { name: "All" }).click();
+  await page.getByLabel("Search").fill("t");
+  await page.getByLabel("Search").fill("");
+  await page.getByRole("button", { name: "All groups" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "OLL: Dot" }).click();
+  await page.keyboard.press("Escape");
+  await expect(cards).toHaveCount(8);
+
+  // Shift-click picks a range, and filters keep working on what was changed.
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const edge = { position: { x: 4, y: 100 } };
+  await page.getByTestId("OLL-1").click(edge);
+  await page.getByTestId("OLL-3").click({ ...edge, modifiers: ["Shift"] });
+  await expect(page.getByText("3 selected")).toBeVisible();
+  await page.getByTestId("OLL-2").click(edge);
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await expect(page.getByTestId("OLL-1")).toHaveAttribute("data-status", "white");
+  const bar = page.getByRole("group", { name: "Selected cases" });
+  const wait = synced(page);
+  await bar.getByRole("button", { name: "Learned" }).click();
+  await expect(page.getByText("2 cases → Learned")).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await wait;
+  const toggles = page.getByRole("toolbar", { name: "Status filter" });
+  await toggles.getByRole("button", { name: "Learned" }).click();
+  await expect(cards).toHaveCount(2);
+  await toggles.getByRole("button", { name: "Learning" }).click();
+  await expect(cards).toHaveCount(2); // any of the two
+  await toggles.getByRole("button", { name: "Learned" }).click();
+  await expect(page.getByText("No cases match these filters.")).toBeVisible();
+  await toggles.getByRole("button", { name: "Learning" }).click();
+  await page.getByRole("button", { name: "OLL: Dot" }).click();
+  await page.getByRole("menuitem", { name: "All groups" }).click();
+  await expect(cards).toHaveCount(78);
+
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(400);
+  await expect(page.getByLabel("Search")).toBeInViewport();
+  for (const [width, columns] of [[1280, 5], [1440, 5], [1920, 6], [1024, 4]]) {
+    await page.setViewportSize({ width, height: 800 });
+    const n = await page.locator("main ul").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    expect(n).toBe(columns);
+  }
+});
+
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
   await login(page);
   const card = page.getByTestId("OLL-5");
-  for (const name of ["Don't know", "Learning", "Learned"])
-    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(card.getByText(/Don't know|Learning|Learned/)).toHaveCount(0);
   await card.click({ position: { x: 4, y: 4 } }); // the edge of the box
   await expect(card).toHaveAttribute("data-status", "yellow");
+  await expect(page.getByText("OLL 5 → Learning")).toBeVisible();
   await card.getByText("OLL 5", { exact: true }).click();
   await expect(card).toHaveAttribute("data-status", "green");
   await card.getByRole("button", { name: /Rotate/ }).click();
