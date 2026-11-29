@@ -1,0 +1,191 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const PRIVATE = "http://localhost:3301";
+const PUBLIC = "http://localhost:3302";
+const passcode = process.env.E2E_PASSCODE!;
+
+async function login(page: Page) {
+  await page.goto(`${PRIVATE}/login`);
+  await page.getByLabel("Passcode").fill(passcode);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL(`${PRIVATE}/algs`);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+}
+const synced = (page: Page) =>
+  page.waitForResponse(
+    (r) => r.url().endsWith("/api/state") && r.request().method() === "PUT" && r.ok(),
+  );
+
+test.beforeEach(async ({ request }) => {
+  await request.post("http://localhost:3399/reset");
+});
+
+test("private site shows only login", async ({ page, request }) => {
+  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/import", "/settings", "/nope"]) {
+    const res = await request.get(PRIVATE + path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(307);
+    expect(res.headers().location).toContain("/login");
+  }
+  const rsc = await request.get(`${PRIVATE}/algs?_rsc=1`, { headers: { rsc: "1" }, maxRedirects: 0 });
+  expect(rsc.status()).toBe(307);
+  expect((await request.get(`${PRIVATE}/api/state`)).status()).toBe(401);
+  expect((await request.put(`${PRIVATE}/api/state`, { data: {} })).status()).toBe(401);
+  expect((await request.get(`${PRIVATE}/robots.txt`)).ok()).toBe(true);
+  await page.goto(`${PRIVATE}/train`);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
+  await expect(page.getByRole("link")).toHaveCount(0);
+});
+
+test("public site is read only", async ({ page, request }) => {
+  const state = await request.get(`${PUBLIC}/api/state`);
+  expect(state.status()).toBe(200);
+  expect((await state.json()).canWrite).toBe(false);
+  const put = await request.put(`${PUBLIC}/api/state`, { data: { version: 1, cases: {} } });
+  expect(put.status()).toBe(401);
+  expect((await request.get(`${PUBLIC}/settings`, { maxRedirects: 0 })).status()).toBe(307);
+  await page.goto(`${PUBLIC}/algs`);
+  await expect(page.getByText("Read only")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Change status/ })).toHaveCount(0);
+  await page.goto(`${PUBLIC}/algs/PLL-T`);
+  await expect(page.getByText("Read only")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save alg" })).toHaveCount(0);
+  await page.goto(`${PUBLIC}/train`);
+  await page.getByLabel("OLL", { exact: true }).uncheck();
+  await expect(page.getByTestId("progress")).toHaveText("1 / 21 in this round");
+});
+
+test("login cookie, rate limit and logout", async ({ page, request }) => {
+  const res = await request.post(`${PRIVATE}/api/login`, { data: { passcode } });
+  const cookie = res.headers()["set-cookie"];
+  for (const part of ["HttpOnly", "Secure", "Max-Age=2592000", "Path=/"])
+    expect(cookie).toContain(part);
+  expect(cookie.toLowerCase()).toContain("samesite=lax");
+
+  await login(page);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.waitForURL(/\/login/);
+  await page.goto(`${PRIVATE}/algs`);
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  for (let i = 0; i < 5; i++) {
+    const bad = await request.post(`${PRIVATE}/api/login`, { data: { passcode: "wrong" } });
+    expect(bad.status()).toBe(401);
+  }
+  // Even the right passcode is refused once limited.
+  const limited = await request.post(`${PRIVATE}/api/login`, { data: { passcode } });
+  expect(limited.status()).toBe(429);
+});
+
+test("edits survive refresh and reach a second device", async ({ page, browser }) => {
+  await login(page);
+  const wait = synced(page);
+  const chip = page.getByTestId("PLL-T").getByRole("button");
+  await chip.click();
+  await chip.click();
+  await expect(page.getByTestId("count-PLL")).toHaveText("PLL: 1 green, 0 yellow, 20 white");
+  await wait;
+  await page.reload();
+  await expect(page.getByTestId("count-PLL")).toHaveText("PLL: 1 green, 0 yellow, 20 white");
+
+  await page.goto(`${PRIVATE}/algs/PLL-T`);
+  const alg = page.getByLabel("My alg");
+  await alg.fill("R U R' U'");
+  await page.getByRole("button", { name: "Save alg" }).click();
+  await expect(page.getByText(/Warning: .*breaks F2L/)).toBeVisible();
+  await alg.fill("U R U R' U' R' F R2 U' R' U' R U R' F'");
+  const wait2 = synced(page);
+  await page.getByRole("button", { name: "Save alg" }).click();
+  await expect(page.getByText("It solves this case")).toBeVisible();
+  await wait2;
+
+  const other = await browser.newPage();
+  await login(other);
+  await expect(other.getByTestId("PLL-T")).toContainText("Learned");
+  await expect(other.getByTestId("PLL-T")).toContainText("U R U R'");
+});
+
+test("trainer filters, shortcuts, timer and saved settings", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  await page.getByLabel("OLL", { exact: true }).uncheck();
+  const progress = page.getByTestId("progress");
+  const stage = page.getByTestId("stage");
+  const seen = new Set<string>();
+  for (let i = 1; i <= 21; i++) {
+    await expect(progress).toHaveText(`${i} / 21 in this round`);
+    seen.add((await stage.getAttribute("data-case"))!);
+    await page.keyboard.press("Space");
+  }
+  expect(seen.size).toBe(21);
+  await expect(progress).toHaveText("1 / 21 in this round");
+
+  await expect(page.getByTestId("alg")).toHaveCount(0);
+  await page.keyboard.press("a");
+  await expect(page.getByTestId("alg")).toBeVisible();
+  await page.keyboard.press("3");
+  const learned = page.getByRole("button", { name: "Learned", exact: true });
+  await expect(learned).toHaveAttribute("aria-pressed", "true");
+
+  const slider = page.getByLabel("Seconds per case");
+  await expect(slider).toBeDisabled();
+  await page.getByLabel("Automatic").check();
+  await slider.fill("1");
+  await expect(progress).toHaveText("3 / 21 in this round", { timeout: 6000 });
+  await page.keyboard.press("p");
+  const frozen = await progress.textContent();
+  await page.waitForTimeout(1800);
+  expect(await progress.textContent()).toBe(frozen);
+  const wait = synced(page);
+  await slider.fill("2.5");
+  await expect(page.getByText("Speed: 2.5 s per case")).toBeVisible();
+  await wait;
+
+  await page.reload();
+  await expect(page.getByText("Speed: 2.5 s per case")).toBeVisible();
+  for (const s of ["Don't know", "Learning"]) await page.getByLabel(s, { exact: true }).uncheck();
+  await expect(progress).toHaveText("1 / 1 in this round");
+  await page.getByLabel("Learned", { exact: true }).uncheck();
+  await expect(page.getByText("No cases match")).toBeVisible();
+});
+
+test("import preview and backup round trip", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/import`);
+  await page
+    .getByLabel("Algs to import")
+    .fill("PLL,13,U R U R' U' R' F R2 U' R' U' R U R' F',Tee\nPLL,99,R");
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await expect(page.getByTestId("preview")).toContainText("1 rows read, 1 would change, 1 skipped");
+  await page.getByRole("button", { name: "Apply 1 changes" }).click();
+  await expect(page.getByText("Applied 1 changes.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export backup" }).click();
+  const file = await (await download).path();
+  page.on("dialog", (d) => void d.accept());
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "b.json",
+    mimeType: "application/json",
+    buffer: (await import("node:fs")).readFileSync(file),
+  });
+  await expect(page.getByText("Restored 1 edited cases.")).toBeVisible();
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(page.getByTestId("PLL-T")).toContainText("Tee");
+});
+
+test("every case draws, and 3D plays", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  for (const card of await page.locator("main li").all()) await card.scrollIntoViewIfNeeded();
+  await expect(page.locator("twisty-player")).toHaveCount(78, { timeout: 20000 });
+  await expect(page.getByText("Cannot draw")).toHaveCount(0);
+  await page.goto(`${PRIVATE}/algs/PLL-Aa`);
+  for (const b of ["U", "U'", "U2", "Play", "Reset view"])
+    await page.getByRole("button", { name: b, exact: true }).click();
+  await expect(page.locator("twisty-player")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

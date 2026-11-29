@@ -11,7 +11,7 @@ const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
 
 const RULES = [
-  ["assigned env secret", /\b(?:UPSTASH_[A-Z_]+|KV_[A-Z_]+|REDIS_URL|APP_PASSCODE)\b["']?[ \t]*[=:][ \t]*["']?[A-Za-z0-9+/_.:-]{6,}/],
+  ["assigned env secret", /\b(?:UPSTASH_[A-Z_]+|KV_[A-Z_]+|REDIS_URL|APP_PASSCODE)\b["']?[ \t]*[=:][ \t]*["']?(?!process\.env\.|http:\/\/localhost)[A-Za-z0-9+/_.:-]{6,}/],
   ["Upstash hostname", /[a-z0-9-]+\.upstash\.io/i],
   ["redis URL with password", /rediss?:\/\/[^\s:@/]*:[^\s@/]+@/],
   ["GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
