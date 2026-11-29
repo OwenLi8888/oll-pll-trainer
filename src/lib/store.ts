@@ -69,7 +69,12 @@ async function load() {
     writeLocal(WRITE_KEY, canWrite ? "1" : "0");
     if (!res.ok) return set({ canWrite, sync: res.status === 503 ? "unconfigured" : "offline" });
     const server = parseState(body.state);
-    if (!canWrite) return set({ state: server, canWrite, sync: "readonly" });
+    if (!canWrite)
+      return set({
+        state: { ...server, trainer: snap.state.trainer ?? server.trainer },
+        canWrite,
+        sync: "readonly",
+      });
     const local = snap.state;
     saveState(mergeStates(server, local));
     set({ canWrite, sync: "saved" });
@@ -172,7 +177,10 @@ export function applyEdits(edits: Record<string, Omit<CaseEdit, "updatedAt">>) {
   commit({ ...snap.state, cases });
 }
 export function saveTrainer(settings: TrainerSettings) {
-  commit({ ...snap.state, trainer: { settings, updatedAt: now() } });
+  const state = { ...snap.state, trainer: { settings, updatedAt: now() } };
+  // Read-only visitors can still drive the trainer; it just is not saved.
+  if (snap.canWrite) commit(state);
+  else set({ state });
 }
 export function importBackup(backup: AppState) {
   commit(restoreBackup(snap.state, backup, now()));
