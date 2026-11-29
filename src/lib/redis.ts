@@ -6,8 +6,11 @@ const STATE_KEY = "oll-pll-trainer:state";
 let client: Redis | null = null;
 
 function redis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const env = process.env;
+  // The Vercel Marketplace integration uses the KV_ names. Never mix the two pairs.
+  const [url, token] = env.UPSTASH_REDIS_REST_URL
+    ? [env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN]
+    : [env.KV_REST_API_URL, env.KV_REST_API_TOKEN];
   if (!url || !token) return null;
   return (client ??= new Redis({ url, token }));
 }

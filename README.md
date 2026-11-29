@@ -38,9 +38,9 @@ Secrets live only in Vercel project environment variables. Never put real values
    vercel link
    ```
 2. Add storage: in the Vercel dashboard open the project, then Storage, then Upstash for Redis from
-   the Marketplace. Create a database and connect it to **Production only**. Check that the project
-   now has `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. If the integration used other
-   names (such as ones starting with `KV_`), add these two with the REST URL and REST token.
+   the Marketplace. Create a database and connect it to **Production only**. The app reads
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which the integration adds, or
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 3. Set the passcode. Use a long random one, since it also signs the login cookie:
    ```sh
    vercel env add APP_PASSCODE production
@@ -59,7 +59,7 @@ Environment variable changes apply on the next deploy.
 Previews share the same environment variables unless you say otherwise, so a preview of any branch
 could write to your real data. Do at least one of these:
 
-- Scope `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to **Production only** (Project
+- Scope the Redis URL and token variables to **Production only** (Project
   Settings, Environment Variables). Previews then run without server storage.
 - Turn on Deployment Protection for previews (Project Settings, Deployment Protection).
 
