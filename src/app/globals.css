@@ -176,6 +176,9 @@ html[data-solving] header {
   .dark body {
     font-weight: 450;
   }
+  input {
+    accent-color: var(--primary);
+  }
   button:not(:disabled) {
     cursor: pointer;
   }

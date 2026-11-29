@@ -245,7 +245,7 @@ function CaseCard({
         href={`/algs/${c.id}`}
         prefetch={false}
         className="self-end text-xs underline underline-offset-4"
-        aria-label={`Open ${c.displayName}`}
+        aria-label={`${canWrite ? "Edit" : "Open"} ${c.displayName}`}
         onClick={(e) => e.stopPropagation()}
       >
         {canWrite ? "Edit" : "Open"}
