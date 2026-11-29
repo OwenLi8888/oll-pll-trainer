@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { SEED, buildCases, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
+import { DEFAULT_SETTINGS, cleanTrainerSettings, inPool, shuffleBag } from "@/lib/trainer";
+
+const T1 = "2026-01-01T00:00:00.000Z";
+const T2 = "2026-01-02T00:00:00.000Z";
+const T3 = "2026-01-03T00:00:00.000Z";
+const withCase = (id: string, status: "white" | "yellow" | "green", updatedAt: string) => ({
+  ...emptyState(),
+  cases: { [id]: { status, updatedAt } },
+});
+
+describe("overlay", () => {
+  it("defaults every case to JPerm data and white", () => {
+    const cases = buildCases(emptyState());
+    expect(cases).toHaveLength(78);
+    expect(cases.every((c) => c.status === "white" && c.myAlg === null && c.notes === "")).toBe(true);
+    expect(cases[0].displayName).toBe(SEED[0].jpermName);
+  });
+  it("merges newest per case in either order", () => {
+    const a = { ...withCase("OLL-1", "yellow", T1), cases: { "OLL-1": { status: "yellow" as const, updatedAt: T1 }, "OLL-2": { status: "green" as const, updatedAt: T3 } } };
+    const b = withCase("OLL-1", "green", T2);
+    for (const m of [mergeStates(a, b), mergeStates(b, a)]) {
+      expect(m.cases["OLL-1"].status).toBe("green");
+      expect(m.cases["OLL-2"].status).toBe("green");
+    }
+    expect(isAhead(b, a)).toBe(true);
+    expect(isAhead(a, mergeStates(a, b))).toBe(false);
+  });
+  it("drops unknown cases and fields, caps future clocks, rejects junk", () => {
+    const s = parseState({
+      version: 1,
+      cases: {
+        nope: { status: "green", updatedAt: T1 },
+        "PLL-T": { status: "purple", notes: "n", evil: 1, updatedAt: "2999-01-01T00:00:00Z" },
+      },
+    });
+    expect(Object.keys(s.cases)).toEqual(["PLL-T"]);
+    expect(s.cases["PLL-T"]).not.toHaveProperty("evil");
+    expect(s.cases["PLL-T"].status).toBeUndefined();
+    expect(s.cases["PLL-T"].updatedAt <= new Date().toISOString()).toBe(true);
+    for (const bad of [null, [], "x", {}, { version: 2, cases: {} }]) expect(() => parseState(bad)).toThrow();
+  });
+  it("restoring an old backup beats newer edits", () => {
+    const current = { ...emptyState(), cases: { "OLL-1": { status: "green" as const, updatedAt: T2 }, "OLL-2": { status: "green" as const, updatedAt: T2 } } };
+    const restored = restoreBackup(current, withCase("OLL-1", "yellow", T1), T3);
+    const merged = buildCases(mergeStates(current, restored));
+    expect(merged[0].status).toBe("yellow");
+    expect(merged[1].status).toBe("white");
+  });
+});
+
+describe("trainer", () => {
+  it("cleans settings", () => {
+    expect(cleanTrainerSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(cleanTrainerSettings({ seconds: 99 }).seconds).toBe(30);
+    expect(cleanTrainerSettings({ seconds: 2.4 }).seconds).toBe(2.5);
+  });
+  it("filters by any combination", () => {
+    const cases = buildCases(withCase("PLL-T", "green", T1));
+    const n = (s: object) => cases.filter((c) => inPool(c, { ...DEFAULT_SETTINGS, ...s })).length;
+    expect(n({})).toBe(78);
+    expect(n({ sets: ["PLL"] })).toBe(21);
+    expect(n({ statuses: ["green"] })).toBe(1);
+    expect(n({ statuses: [] })).toBe(0);
+    expect(n({ groups: ["OLL: Dot"] })).toBe(8);
+  });
+  it("shows every case once per round without a back to back repeat", () => {
+    const ids = SEED.map((c) => c.id);
+    let last: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      const bag = shuffleBag(ids.slice(0, 5), last);
+      expect([...bag].sort()).toEqual(ids.slice(0, 5).sort());
+      expect(bag[0]).not.toBe(last);
+      last = bag[4];
+    }
+  });
+});

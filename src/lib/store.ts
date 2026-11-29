@@ -1,0 +1,205 @@
+"use client";
+
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  buildCases,
+  emptyState,
+  isAhead,
+  mergeStates,
+  parseState,
+  restoreBackup,
+  type AppState,
+} from "./state";
+import { DEFAULT_SETTINGS, type TrainerSettings } from "./trainer";
+import type { CaseEdit } from "./types";
+
+/*
+ * Local-first store. Edits hit localStorage at once and reach the server about
+ * a second later. Both sides merge per case by updatedAt.
+ */
+const STATE_KEY = "ollpll.state";
+const WRITE_KEY = "ollpll.canWrite";
+const SYNC_DELAY = 1000;
+const RETRY_DELAY = 15000;
+
+export type SyncStatus = "loading" | "saved" | "saving" | "offline" | "readonly" | "unconfigured";
+type Snapshot = { state: AppState; canWrite: boolean; sync: SyncStatus; ready: boolean };
+
+const SERVER: Snapshot = { state: emptyState(), canWrite: false, sync: "loading", ready: false };
+let snap = SERVER;
+let started = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let pushing: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function set(patch: Partial<Snapshot>) {
+  snap = { ...snap, ...patch };
+  listeners.forEach((l) => l());
+}
+
+function readLocal(): AppState {
+  try {
+    return parseState(JSON.parse(localStorage.getItem(STATE_KEY) ?? "null"));
+  } catch {
+    return emptyState();
+  }
+}
+function writeLocal(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage can be full or blocked; the server copy still works.
+  }
+}
+function saveState(state: AppState) {
+  writeLocal(STATE_KEY, JSON.stringify(state));
+  set({ state });
+}
+
+function toLogin() {
+  window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (res.status === 401) return toLogin();
+    const body = await res.json();
+    const canWrite = body.canWrite === true;
+    writeLocal(WRITE_KEY, canWrite ? "1" : "0");
+    if (!res.ok) return set({ canWrite, sync: res.status === 503 ? "unconfigured" : "offline" });
+    const server = parseState(body.state);
+    if (!canWrite) return set({ state: server, canWrite, sync: "readonly" });
+    const local = snap.state;
+    saveState(mergeStates(server, local));
+    set({ canWrite, sync: "saved" });
+    if (isAhead(local, server)) schedule(0);
+  } catch {
+    set({ sync: "offline" });
+    schedule(RETRY_DELAY);
+  }
+}
+
+function schedule(delay: number) {
+  clearTimeout(timer);
+  timer = setTimeout(() => void push(), delay);
+}
+
+async function push(): Promise<void> {
+  clearTimeout(timer);
+  if (pushing) {
+    await pushing;
+    return push();
+  }
+  if (!snap.canWrite) return load();
+  pushing = (async () => {
+    const sent = snap.state;
+    set({ sync: "saving" });
+    try {
+      const res = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(sent),
+      });
+      if (res.status === 401) return toLogin();
+      if (res.status === 503) return set({ sync: "unconfigured" });
+      if (!res.ok) throw new Error(String(res.status));
+      const server = parseState((await res.json()).state);
+      saveState(mergeStates(server, snap.state));
+      set({ sync: "saved" });
+      if (isAhead(snap.state, server)) schedule(SYNC_DELAY);
+    } catch {
+      set({ sync: "offline" });
+      schedule(RETRY_DELAY);
+    }
+  })();
+  await pushing;
+  pushing = null;
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  let canWrite = false;
+  try {
+    canWrite = localStorage.getItem(WRITE_KEY) === "1";
+  } catch {
+    // treated as read-only until the server answers
+  }
+  set({ state: canWrite ? readLocal() : emptyState(), canWrite, ready: true });
+  window.addEventListener("storage", (e) => {
+    if (e.key === STATE_KEY && e.newValue && snap.canWrite)
+      set({ state: mergeStates(snap.state, readLocal()) });
+  });
+  window.addEventListener("online", () => void load());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      if (snap.sync === "saving" || timer) void flush();
+    } else void load();
+  });
+  // First-ever visit on this device: pick up local edits once write access is known.
+  if (!canWrite) {
+    const stored = readLocal();
+    void load().then(() => {
+      if (snap.canWrite && isAhead(stored, snap.state)) commit(mergeStates(snap.state, stored));
+    });
+  } else void load();
+}
+
+function commit(state: AppState) {
+  if (!snap.canWrite) return;
+  saveState(state);
+  set({ sync: "saving" });
+  schedule(SYNC_DELAY);
+}
+
+/** Sends pending edits now. */
+export async function flush() {
+  if (snap.canWrite && snap.sync !== "saved") await push();
+}
+
+const now = () => new Date().toISOString();
+
+export function editCases(ids: string[], patch: Omit<CaseEdit, "updatedAt">) {
+  const cases = { ...snap.state.cases };
+  for (const id of ids) cases[id] = { ...cases[id], ...patch, updatedAt: now() };
+  commit({ ...snap.state, cases });
+}
+export function applyEdits(edits: Record<string, Omit<CaseEdit, "updatedAt">>) {
+  const cases = { ...snap.state.cases };
+  for (const [id, patch] of Object.entries(edits))
+    cases[id] = { ...cases[id], ...patch, updatedAt: now() };
+  commit({ ...snap.state, cases });
+}
+export function saveTrainer(settings: TrainerSettings) {
+  commit({ ...snap.state, trainer: { settings, updatedAt: now() } });
+}
+export function importBackup(backup: AppState) {
+  commit(restoreBackup(snap.state, backup, now()));
+}
+
+export async function logout() {
+  await flush();
+  await fetch("/api/logout", { method: "POST" });
+  try {
+    localStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(WRITE_KEY);
+  } catch {
+    // nothing stored
+  }
+  window.location.assign("/login");
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  start();
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useStore() {
+  const s = useSyncExternalStore(subscribe, () => snap, () => SERVER);
+  const cases = useMemo(() => buildCases(s.state), [s.state]);
+  return { ...s, cases, trainerSettings: s.state.trainer?.settings ?? DEFAULT_SETTINGS };
+}
