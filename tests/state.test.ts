@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
-import { DEFAULT_SETTINGS, cleanTrainerSettings, inPool, shuffleBag } from "@/lib/trainer";
+import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, inPool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
 const T2 = "2026-01-02T00:00:00.000Z";
@@ -84,7 +84,14 @@ describe("trainer", () => {
   it("cleans settings", () => {
     expect(cleanTrainerSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(cleanTrainerSettings({ seconds: 99 }).seconds).toBe(30);
-    expect(cleanTrainerSettings({ seconds: 2.4 }).seconds).toBe(2.5);
+    expect(cleanTrainerSettings({ seconds: 2.4 }).seconds).toBe(2.4);
+  });
+  it("converts pace both ways for every slider stop", () => {
+    expect([casesPerMinute(3), secondsFor(20)]).toEqual([20, 3]);
+    for (let n = 2; n <= 60; n++) {
+      expect(casesPerMinute(secondsFor(n))).toBe(n);
+      expect(cleanTrainerSettings({ seconds: secondsFor(n) }).seconds).toBe(secondsFor(n));
+    }
   });
   it("filters by any combination", () => {
     const cases = buildCases(withCase("PLL-T", "green", T1));

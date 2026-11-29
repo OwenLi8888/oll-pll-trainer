@@ -12,10 +12,12 @@ import { activeAlg, SEED } from "@/lib/state";
 import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
 import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
 import {
+  casesPerMinute,
   groupKey,
   inPool,
   MAX_SECONDS,
   MIN_SECONDS,
+  secondsFor,
   shuffleBag,
   type TrainerSettings,
 } from "@/lib/trainer";
@@ -60,6 +62,7 @@ export default function TrainPage() {
         </div>
       )}
       <Session key={poolKey} cases={cases} settings={settings} canWrite={canWrite} />
+      {!(settings.timer && canWrite) && <Pace settings={settings} onChange={saveTrainer} />}
       <Settings settings={settings} onChange={saveTrainer} />
     </main>
   );
@@ -319,6 +322,60 @@ function Countdown({
   );
 }
 
+/** How fast new cases come up. Moving a slider switches automatic mode on. */
+function Pace({
+  settings,
+  onChange,
+}: {
+  settings: TrainerSettings;
+  onChange: (s: TrainerSettings) => void;
+}) {
+  const setSeconds = (seconds: number) => onChange({ ...settings, seconds, mode: "auto" });
+  const perMinute = casesPerMinute(settings.seconds);
+  return (
+    <section className="panel flex flex-col gap-3 text-sm" aria-label="Pace">
+      <label className="flex min-h-9 items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          className="size-5"
+          checked={settings.mode === "auto"}
+          onChange={() =>
+            onChange({ ...settings, mode: settings.mode === "auto" ? "manual" : "auto" })
+          }
+        />
+        Show a new case automatically
+      </label>
+      <label className="flex flex-col gap-1">
+        {`Speed: ${settings.seconds} s per case`}
+        <input
+          type="range"
+          aria-label="Seconds per case"
+          min={MIN_SECONDS}
+          max={MAX_SECONDS}
+          step={0.5}
+          value={settings.seconds}
+          onChange={(e) => setSeconds(Number(e.target.value))}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        {`${perMinute} cases per 60 seconds`}
+        <input
+          type="range"
+          aria-label="Cases per 60 seconds"
+          min={60 / MAX_SECONDS}
+          max={60 / MIN_SECONDS}
+          step={1}
+          value={perMinute}
+          onChange={(e) => setSeconds(secondsFor(Number(e.target.value)))}
+        />
+      </label>
+      {settings.mode !== "auto" && (
+        <p className="text-muted">Off: press space or tap the cube for the next case.</p>
+      )}
+    </section>
+  );
+}
+
 function Settings({
   settings,
   onChange,
@@ -355,34 +412,6 @@ function Settings({
               set({ statuses: toggle(settings.statuses, s) }),
             ),
           )}
-        </fieldset>
-        <fieldset>
-          <legend className="font-medium">Advance</legend>
-          {(["manual", "auto"] as const).map((m) => (
-            <label key={m} className="flex min-h-9 items-center gap-2">
-              <input
-                type="radio"
-                name="mode"
-                className="size-5"
-                checked={settings.mode === m}
-                onChange={() => set({ mode: m })}
-              />
-              {m === "auto" ? "Automatic" : "Manual (space or tap)"}
-            </label>
-          ))}
-          <label className="flex flex-col gap-1">
-            {`Speed: ${settings.seconds} s per case`}
-            <input
-              type="range"
-              aria-label="Seconds per case"
-              min={MIN_SECONDS}
-              max={MAX_SECONDS}
-              step={0.5}
-              value={settings.seconds}
-              disabled={settings.mode !== "auto"}
-              onChange={(e) => set({ seconds: Number(e.target.value) })}
-            />
-          </label>
         </fieldset>
         <fieldset>
           <legend className="font-medium">Display</legend>

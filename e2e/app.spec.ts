@@ -191,13 +191,16 @@ test("trainer filters, shortcuts, timer and saved settings", async ({ page }) =>
   await expect(learned).toHaveAttribute("aria-pressed", "true");
 
   const slider = page.getByLabel("Seconds per case");
-  await expect(slider).toBeDisabled();
-  await page.getByLabel("Automatic").check();
+  const auto = page.getByLabel("Show a new case automatically");
+  await expect(auto).not.toBeChecked();
   await slider.fill("1");
+  await expect(auto).toBeChecked(); // moving the slider turns it on
   await expect(progress).toHaveText("3 / 21 in this round", { timeout: 6000 });
+  await page.getByLabel("Cases per 60 seconds").fill("20");
+  await expect(page.getByText("Speed: 3 s per case")).toBeVisible();
   await page.keyboard.press("p");
   const frozen = await progress.textContent();
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(3500);
   expect(await progress.textContent()).toBe(frozen);
   const wait = synced(page);
   await slider.fill("2.5");

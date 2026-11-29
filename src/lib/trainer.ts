@@ -32,6 +32,10 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
 export const MIN_SECONDS = 1;
 export const MAX_SECONDS = 30;
 
+/** Cases per 60 seconds at a pace, and the pace for that many cases. */
+export const casesPerMinute = (seconds: number) => Math.round(60 / seconds);
+export const secondsFor = (perMinute: number) => Math.round(6000 / perMinute) / 100;
+
 export const groupKey = (c: { set: CaseSet; group: string }) => `${c.set}: ${c.group}`;
 
 export function cleanTrainerSettings(input: unknown): TrainerSettings {
@@ -48,7 +52,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
       ? raw.groups.filter((g): g is string => typeof g === "string").slice(0, 50).map((g) => g.slice(0, 60))
       : d.groups,
     mode: raw.mode === "auto" || raw.mode === "manual" ? raw.mode : d.mode,
-    seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds * 2) / 2)),
+    seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds * 100) / 100)),
     randomAuf: bool(raw.randomAuf, d.randomAuf),
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
