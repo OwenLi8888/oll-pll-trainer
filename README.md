@@ -1,0 +1,99 @@
+# OLL/PLL Trainer
+
+A personal app for learning CFOP last layer algorithms on a 3x3. It tracks all 57 OLL and 21 PLL
+cases (picture, alg, status, notes) and drills them by flashing cases to solve on a physical cube.
+
+Next.js, TypeScript, Tailwind, cubing.js and Upstash Redis, deployed on Vercel.
+
+## Run locally
+
+Needs Node 22.3 or newer.
+
+```sh
+npm install                  # also turns on the pre-commit secret scan
+cp .env.example .env.local   # then set APP_PASSCODE (and Upstash values if you want sync)
+npm run dev
+```
+
+Without Upstash values the app still works and keeps edits in the browser. `.env.local` is ignored
+by git. The build needs no secrets at all.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests |
+| `npm run build && npm run e2e` | Browser tests against a fake Upstash server (`npx playwright install chromium` once) |
+| `npm run scrape` | Rebuild `data/seed.json` from JPerm |
+| `npm run validate` | Check every case and alg in the seed |
+| `npm run secrets` | Scan the working tree for secrets |
+| `npm run secrets:history` | Scan the full git history for secrets |
+
+## Deploy to Vercel
+
+Secrets live only in Vercel project environment variables. Never put real values in a committed file.
+
+1. Install the CLI and link the project:
+   ```sh
+   npm i -g vercel
+   vercel link
+   ```
+2. Add storage: in the Vercel dashboard open the project, then Storage, then Upstash for Redis from
+   the Marketplace. Create a database and connect it to **Production only**. Check that the project
+   now has `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. If the integration used other
+   names (such as ones starting with `KV_`), add these two with the REST URL and REST token.
+3. Set the passcode. Use a long random one, since it also signs the login cookie:
+   ```sh
+   vercel env add APP_PASSCODE production
+   ```
+   Changing it later logs every device out.
+4. Optional: `vercel env add PUBLIC_READ production` (see below).
+5. Deploy:
+   ```sh
+   vercel --prod
+   ```
+
+Environment variable changes apply on the next deploy.
+
+### Preview deployments
+
+Previews share the same environment variables unless you say otherwise, so a preview of any branch
+could write to your real data. Do at least one of these:
+
+- Scope `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to **Production only** (Project
+  Settings, Environment Variables). Previews then run without server storage.
+- Turn on Deployment Protection for previews (Project Settings, Deployment Protection).
+
+Scoping the variables is the safer choice, because it holds even if a preview link leaks.
+
+## Access
+
+`PUBLIC_READ` controls who can look:
+
+- Anything except `true` (the default): the passcode gates the whole site. Visitors see only the
+  login page and `GET /api/state` returns 401.
+- `true`: anyone can view the library and trainer read-only. **This includes your statuses, algs,
+  names and notes.** Writes, import and settings still need the passcode.
+
+The rule lives in `src/proxy.ts` (Next.js 16 renamed middleware to proxy) and covers pages and API
+routes together; the API checks again itself. Built JavaScript files are always reachable, but they
+only hold code and JPerm's public data.
+
+Login uses a constant-time check, allows 5 attempts per IP every 15 minutes, and sets a signed,
+httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not to index the site.
+
+## Your data
+
+JPerm's data (`data/seed.json`) is static. Your edits are a separate overlay: saved in the browser
+at once, synced to one Redis key about a second later, newest edit per case wins. Re-scraping never
+touches them. Settings, Export backup downloads to your browser only. Files named `*.backup.json`
+and anything in `backups/` are ignored by git and blocked by the pre-commit hook.
+
+If a secret is ever committed, rotate it in Upstash first. Removing it from history is not enough.
+
+## Credits
+
+Default algorithms, case names and groupings come from [JPerm](https://jperm.net):
+[OLL](https://jperm.net/algs/oll) and [PLL](https://jperm.net/algs/pll). Case images are rendered
+with [cubing.js](https://js.cubing.net/cubing/) from the algorithms. No images are copied from JPerm.
+This project is not affiliated with JPerm.
+
+Code is under the [MIT License](LICENSE), which does not cover the algorithm data credited above.
