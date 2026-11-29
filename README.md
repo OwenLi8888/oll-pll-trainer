@@ -28,6 +28,8 @@ by git. The build needs no secrets at all.
 | `npm run secrets` | Scan the working tree for secrets |
 | `npm run secrets:history` | Scan the full git history for secrets |
 
+GitHub runs all of these on every push (`.github/workflows/checks.yml`).
+
 ## Deploy to Vercel
 
 Secrets live only in Vercel project environment variables. Never put real values in a committed file.

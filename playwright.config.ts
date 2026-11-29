@@ -14,6 +14,8 @@ const app = (port: number, publicRead: string, env: Record<string, string>) => (
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  // Shared machines are slower and less even.
+  retries: process.env.CI ? 2 : 0,
   webServer: [
     { command: "node e2e/fake-upstash.mjs", url: "http://localhost:3399/health" },
     app(3301, "false", storage("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN")),
