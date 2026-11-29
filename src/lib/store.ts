@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import {
   buildCases,
   buildTimes,
+  changesSince,
   emptyState,
   isAhead,
   mergeStates,
@@ -18,13 +19,16 @@ import type { CaseEdit } from "./types";
 
 /*
  * Local-first store. Edits hit localStorage at once and reach the server about
- * a second later. Both sides merge per case by updatedAt.
+ * a second later, sending only what the server does not have yet. Both sides
+ * merge piece by piece by updatedAt.
  */
 const STATE_KEY = "ollpll.state";
 const WRITE_KEY = "ollpll.canWrite";
 const SYNC_DELAY = 1000;
 const SEEN_DELAY = 4000;
 const RETRY_DELAY = 15000;
+const SOLVES_PER_PUSH = 5000; // keeps a big import under the size limit
+const KEEPALIVE_BYTES = 60000; // browsers allow 64 KB to outlive the page
 
 export type SyncStatus = "loading" | "saved" | "saving" | "offline" | "readonly" | "unconfigured";
 type Snapshot = { state: AppState; canWrite: boolean; sync: SyncStatus; ready: boolean };
@@ -34,6 +38,8 @@ let snap = SERVER;
 let started = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pushing: Promise<void> | null = null;
+/** What the server is known to have. Null until it has answered once. */
+let known: AppState | null = null;
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<Snapshot>) {
@@ -76,6 +82,7 @@ async function load() {
       return set({ canWrite, sync: canWrite ? down : "readonly" });
     }
     const server = parseState(body.state);
+    known = server;
     if (!canWrite)
       return set({
         state: { ...server, trainer: snap.state.trainer ?? server.trainer },
@@ -103,23 +110,29 @@ async function push(): Promise<void> {
     await pushing;
     return push();
   }
-  if (!snap.canWrite) return load();
+  if (!snap.canWrite || !known) return load();
+  const base = known;
   pushing = (async () => {
-    const sent = snap.state;
+    const sent = changesSince(snap.state, base);
+    sent.solves = Object.fromEntries(Object.entries(sent.solves).slice(0, SOLVES_PER_PUSH));
     set({ sync: "saving" });
     try {
+      const body = JSON.stringify({ ...sent, changesOnly: true });
       const res = await fetch("/api/state", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(sent),
+        body,
+        // Lets the last save finish while the tab is closing.
+        keepalive: document.visibilityState === "hidden" && body.length < KEEPALIVE_BYTES,
       });
       if (res.status === 401) return toLogin();
       if (res.status === 503) return set({ sync: "unconfigured" });
       if (!res.ok) throw new Error(String(res.status));
-      const server = parseState((await res.json()).state);
-      saveState(mergeStates(server, snap.state));
-      set({ sync: "saved" });
-      if (isAhead(snap.state, server)) schedule(SYNC_DELAY);
+      const newer = parseState((await res.json()).newer);
+      known = mergeStates(newer, mergeStates(base, sent));
+      saveState(mergeStates(newer, snap.state));
+      if (isAhead(snap.state, known)) schedule(SYNC_DELAY);
+      else set({ sync: "saved" });
     } catch {
       set({ sync: "offline" });
       schedule(RETRY_DELAY);

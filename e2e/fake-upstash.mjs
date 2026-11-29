@@ -17,6 +17,18 @@ function run([cmd, key, ...args]) {
       db.set(key, String(n));
       return n;
     }
+    case "hset": {
+      const hash = db.get(key) ?? new Map();
+      db.set(key, hash);
+      for (let i = 0; i < args.length; i += 2) hash.set(args[i], String(args[i + 1]));
+      return args.length / 2;
+    }
+    case "hget":
+      return db.get(key)?.get(args[0]) ?? null;
+    case "hmget":
+      return args.map((f) => db.get(key)?.get(f) ?? null);
+    case "hgetall":
+      return [...(db.get(key) ?? [])].flat();
     case "expire":
       return 1;
     default:
@@ -40,7 +52,12 @@ createServer((req, res) => {
     }
     const cmd = JSON.parse(body);
     const wantsB64 = req.headers["upstash-encoding"] === "base64";
-    const b64 = (v) => (wantsB64 && typeof v === "string" ? Buffer.from(v).toString("base64") : v);
+    const b64 = (v) =>
+      Array.isArray(v)
+        ? v.map(b64)
+        : wantsB64 && typeof v === "string"
+          ? Buffer.from(v).toString("base64")
+          : v;
     const out = Array.isArray(cmd[0])
       ? cmd.map((c) => ({ result: b64(run(c)) }))
       : { result: b64(run(cmd)) };

@@ -264,6 +264,45 @@ test("case page: chips fill the editor and arrow keys move", async ({ page }) =>
   await expect(page.getByRole("radio", { name: "Learning" })).toBeChecked();
 });
 
+test("a save sends only what changed", async ({ page, browser }) => {
+  await login(page);
+  const at = (i: number) => new Date(Date.now() - (400 - i) * 60000).toISOString();
+  const solves = Object.fromEntries(
+    Array.from({ length: 300 }, (_, i) => [
+      `s${i}`,
+      { caseId: "PLL-T", sessionId: "default", ms: 1000 + i, at: at(i) },
+    ]),
+  );
+  await page.request.put(`${PRIVATE}/api/state`, { data: { version: 1, cases: {}, solves } });
+  await page.reload();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  const request = page.waitForRequest((r) => r.method() === "PUT");
+  await page.getByTestId("PLL-T").click({ position: { x: 4, y: 4 } });
+  const body = (await request).postData()!;
+  expect(body.length).toBeLessThan(300);
+  expect(Object.keys(JSON.parse(body).cases)).toEqual(["PLL-T"]);
+  expect(JSON.parse(body).solves).toEqual({});
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+  // Two devices at once: each change lands, and the newest edit of one thing wins.
+  const other = await browser.newPage();
+  await login(other);
+  await Promise.all([
+    page.getByTestId("OLL-1").click({ position: { x: 4, y: 4 } }),
+    other.getByTestId("OLL-2").click({ position: { x: 4, y: 4 } }),
+  ]);
+  for (const p of [page, other]) {
+    await p.waitForTimeout(1800);
+    await expect(p.getByText("Saved", { exact: true })).toBeVisible();
+    await p.reload();
+    await expect(p.getByText("Saved", { exact: true })).toBeVisible();
+    for (const id of ["OLL-1", "OLL-2", "PLL-T"])
+      await expect(p.getByTestId(id)).toHaveAttribute("data-status", "yellow");
+  }
+  const state = (await (await page.request.get(`${PRIVATE}/api/state`)).json()).state;
+  expect(Object.keys(state.solves)).toHaveLength(300);
+});
+
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
   await login(page);
   const card = page.getByTestId("OLL-5");

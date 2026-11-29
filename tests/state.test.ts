@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
+import { fromFields, inChunks, toFields } from "@/lib/fields";
+import { MAX_ALGS, SEED, activeAlg, changesSince, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
 import { DEFAULT_SETTINGS, blockedBag, earnedGreen, groupKey, reviewIds, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
@@ -78,6 +79,33 @@ describe("several algs per case", () => {
     const s = parseState({ version: 1, cases: { "PLL-T": { algs: ["", 5, ...Array(30).fill("R")], turns: 7, updatedAt: T1 } } });
     expect(s.cases["PLL-T"].algs).toHaveLength(MAX_ALGS);
     expect(s.cases["PLL-T"].turns).toBeUndefined();
+  });
+});
+
+describe("sending only changes", () => {
+  const solve = (at: string) => ({ caseId: "PLL-T", sessionId: "default", ms: 1, at });
+  const full = {
+    ...emptyState(),
+    cases: { "OLL-1": { status: "green" as const, updatedAt: T2 }, "PLL-T": { notes: "a:b", updatedAt: T1 } },
+    sessions: { abc: { name: "x", updatedAt: T1 } },
+    solves: { s1: solve(T1), s2: { ...solve(T1), deleted: true as const, editedAt: T3 } },
+    seen: { "PLL-T": seenAgain(undefined, T2) },
+    trainer: { settings: DEFAULT_SETTINGS, updatedAt: T2 },
+  };
+  it("finds what the other side is missing", () => {
+    expect(changesSince(full, emptyState())).toEqual(full);
+    expect(changesSince(full, full)).toEqual(emptyState());
+    const old = { ...full, solves: { s1: solve(T1), s2: solve(T1) }, trainer: null };
+    expect(changesSince(full, old)).toEqual({ ...emptyState(), solves: { s2: full.solves.s2 }, trainer: full.trainer });
+    expect(mergeStates(old, changesSince(full, old))).toEqual(full);
+    expect(isAhead(full, mergeStates(old, changesSince(full, old)))).toBe(false);
+  });
+  it("survives being split into fields", () => {
+    expect(Object.keys(toFields(full))).toHaveLength(7);
+    expect(parseState(fromFields(JSON.parse(JSON.stringify(toFields(full)))))).toEqual(full);
+    expect(parseState(fromFields({}))).toEqual(emptyState());
+    expect(parseState(fromFields({ moved: T1, "x:1": {}, "c:nope": {}, "c:OLL-1": null }))).toEqual(emptyState());
+    expect(inChunks([1, 2, 3], 2)).toEqual([[1, 2], [3]]);
   });
 });
 

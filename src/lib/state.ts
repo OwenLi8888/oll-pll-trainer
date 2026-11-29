@@ -139,6 +139,22 @@ export function mergeStates(a: AppState, b: AppState): AppState {
   };
 }
 
+/** Only the parts of `a` that are newer than `b`, or missing from it. */
+export function changesSince(a: AppState, b: AppState): AppState {
+  const newerIn = <T>(x: Record<string, T>, y: Record<string, T>, stamp: (v: T) => string) =>
+    Object.fromEntries(
+      Object.entries(x).filter(([id, v]) => stamp(v) > (y[id] ? stamp(y[id]) : "")),
+    );
+  return {
+    version: 1,
+    cases: newerIn(a.cases, b.cases, editStamp),
+    sessions: newerIn(a.sessions, b.sessions, editStamp),
+    solves: newerIn(a.solves, b.solves, solveStamp),
+    seen: newerIn(a.seen, b.seen, editStamp),
+    trainer: (a.trainer?.updatedAt ?? "") > (b.trainer?.updatedAt ?? "") ? a.trainer : null,
+  };
+}
+
 /** True when `a` holds edits that `b` is missing. */
 export function isAhead(a: AppState, b: AppState): boolean {
   return (
