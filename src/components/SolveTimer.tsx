@@ -21,8 +21,8 @@ const HINT: Record<Phase, string> = {
 };
 const COLOR: Record<Phase, string> = {
   idle: "",
-  holding: "text-red-600 dark:text-red-400",
-  ready: "text-green-700 dark:text-green-400",
+  holding: "text-muted-foreground",
+  ready: "text-primary",
   running: "",
   stopped: "",
 };
@@ -224,9 +224,7 @@ export function SolveTimer({
         </span>
         {large && change !== null && (phase === "idle" || phase === "stopped") && (
           <span
-            className={`text-2xl tabular-nums ${
-              change > 0 ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"
-            }`}
+            className="text-2xl text-muted-foreground tabular-nums"
             data-testid="change"
           >
             {`(${change > 0 ? "+" : "-"}${formatResult(Math.abs(change))})`}

@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { checkSameCase } from "@/lib/cube";
 import { diffImport, parseImport, type ImportChange } from "@/lib/importer";
 import { activeAlg, saveAlg } from "@/lib/state";
@@ -44,15 +47,18 @@ export default function ImportPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
+    <main className="mx-auto flex max-w-4xl flex-col gap-4 px-6 pt-6 pb-16">
+      <Link href="/settings" className="self-start text-sm underline underline-offset-4">
+        Settings
+      </Link>
       <h1 className="text-2xl font-semibold">Import algs</h1>
       <p className="text-sm text-muted-foreground">
         Paste CSV lines as set,number,alg,name (name is optional), or a JSON list of objects with
         the same fields.
       </p>
-      <textarea
+      <Textarea
         aria-label="Algs to import"
-        className="field font-mono text-sm"
+        className="font-mono"
         rows={8}
         spellCheck={false}
         value={text}
@@ -63,9 +69,9 @@ export default function ImportPage() {
         }}
       />
       <div>
-        <button className="btn btn-primary" disabled={!text.trim() || !canWrite} onClick={() => void makePreview()}>
+        <Button  disabled={!text.trim() || !canWrite} onClick={() => void makePreview()}>
           Preview changes
-        </button>
+        </Button>
       </div>
       {done && <p role="status">{done}</p>}
       {preview && (
@@ -98,9 +104,9 @@ export default function ImportPage() {
           </ul>
           {preview.changes.length > 0 && (
             <div>
-              <button className="btn btn-primary" onClick={apply}>
+              <Button  onClick={apply}>
                 {`Apply ${preview.changes.length} changes`}
-              </button>
+              </Button>
             </div>
           )}
         </section>

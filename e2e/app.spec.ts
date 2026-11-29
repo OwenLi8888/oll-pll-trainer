@@ -173,6 +173,10 @@ test("theme follows the system until it is switched", async ({ page }) => {
   await expect(dark()).toHaveCount(1);
   await page.reload();
   await expect(dark()).toHaveCount(1); // remembered
+  await page.goto(`${PRIVATE}/settings`);
+  await expect(page.getByRole("radio", { name: "dark" })).toBeChecked();
+  await page.getByRole("radio", { name: "system" }).click();
+  await expect(dark()).toHaveCount(0);
   for (const name of ["Library", "Train", "Timer", "Times", "Settings"])
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   await expect(page.locator("header").getByRole("link")).toHaveCount(5);
@@ -955,7 +959,7 @@ test("import preview and backup round trip", async ({ page }) => {
   await page.getByRole("button", { name: "Apply 1 changes" }).click();
   await expect(page.getByText("Applied 1 changes.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Settings" }).first().click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export backup" }).click();
   const file = await (await download).path();

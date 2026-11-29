@@ -5,6 +5,7 @@ import { SessionSidebar } from "@/components/SessionSidebar";
 import { SolveActions } from "@/components/SolveActions";
 import { STATUS_LABEL } from "@/components/StatusChip";
 import { TimerBox, useTimerSession } from "@/components/TimerPanel";
+import { Button } from "@/components/ui/button";
 import { aufOf } from "@/lib/cube";
 import { MODES, TIMER_MODES, type TimerMode } from "@/lib/modes";
 import { caseScramble, fullScramble } from "@/lib/scramble";
@@ -124,19 +125,19 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
         <div className="flex flex-wrap items-center justify-center gap-2">
           <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="Kind of solve">
             {TIMER_MODES.map((m) => (
-              <button
+              <Button
                 key={m}
-                className={`btn min-h-8 ${m === mode ? "btn-primary" : ""}`}
+                variant={m === mode ? "default" : "outline"}
                 aria-pressed={m === mode}
                 onClick={() => set({ solveMode: m })}
               >
                 {MODES[m].name}
-              </button>
+              </Button>
             ))}
           </div>
-          <button className="btn min-h-8" onClick={() => setCount(count + 1)}>
+          <Button variant="outline" onClick={() => setCount(count + 1)}>
             New scramble
-          </button>
+          </Button>
         </div>
         <p
           className="text-center font-mono text-xl leading-snug font-medium break-words xl:text-3xl"
@@ -200,13 +201,13 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
               set({ splitStages: !settings.splitStages }),
             )}
           {ofCase && (
-            <button
-              className="btn min-h-8"
+            <Button
+              variant="outline"
               aria-expanded={choosing}
               onClick={() => setChoosing(!choosing)}
             >
               Scramble settings
-            </button>
+            </Button>
           )}
           {ofCase && choosing && (
             <div
@@ -254,9 +255,9 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
                   </div>
                 </fieldset>
               </div>
-              <button className="btn btn-primary min-h-8 self-start" onClick={() => setChoosing(false)}>
+              <Button className="self-start" onClick={() => setChoosing(false)}>
                 Done
-              </button>
+              </Button>
             </div>
           )}
         </div>

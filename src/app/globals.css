@@ -181,21 +181,11 @@ html[data-solving] header {
   }
 }
 @layer components {
-  .btn {
-    @apply inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-input bg-card px-3 py-1 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-primary {
-    @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/85;
-  }
   .field {
     @apply min-h-9 w-full rounded-lg border border-input bg-card px-3 py-1;
   }
   .panel {
     @apply rounded-xl border bg-card p-4;
-  }
-  .range-vertical {
-    writing-mode: vertical-lr;
-    direction: rtl; /* largest at the top */
   }
   .alg {
     @apply font-mono text-sm break-words;

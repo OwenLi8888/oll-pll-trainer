@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { compareValues, type SortValue } from "@/lib/times";
 
 export type Column<T> = {
@@ -69,9 +70,9 @@ export function SortTable<T>({
               ))}
           </select>
         </label>
-        <button className="btn" onClick={() => setDescending(!descending)}>
+        <Button variant="outline" onClick={() => setDescending(!descending)}>
           {descending ? "Highest first" : "Lowest first"}
-        </button>
+        </Button>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums" aria-label={label}>
@@ -109,9 +110,9 @@ export function SortTable<T>({
         </table>
       </div>
       {sorted.length > limit && (
-        <button className="btn self-center" onClick={() => setLimit(limit + PAGE)}>
+        <Button variant="outline" className="self-center" onClick={() => setLimit(limit + PAGE)}>
           {`Show more (${sorted.length - limit} left)`}
-        </button>
+        </Button>
       )}
     </div>
   );

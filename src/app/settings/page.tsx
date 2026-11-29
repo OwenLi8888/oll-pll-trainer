@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useTheme } from "next-themes";
+import { useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { parseState } from "@/lib/state";
 import { importBackup, logout, useStore } from "@/lib/store";
 
@@ -39,43 +43,94 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
+    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 pt-6 pb-16">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <section className="panel flex flex-col gap-3">
-        <h2 className="font-semibold">Backup</h2>
-        <p className="text-sm text-muted-foreground">
-          A backup holds your statuses, algs, names, notes, times, sessions and trainer settings.
-          Importing one adds its times and keeps the ones you have. Keep it out of any public folder.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" onClick={exportBackup}>
+      <Card>
+        <CardHeader>
+          <CardTitle>Theme</CardTitle>
+          <CardDescription>System follows your computer. Kept in this browser.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ThemePicker />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Backup</CardTitle>
+          <CardDescription>
+            A backup holds your statuses, algs, names, notes, times, sessions and trainer settings.
+            Importing one adds its times and keeps the ones you have. Keep it out of any public
+            folder.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={exportBackup}>
             Export backup
-          </button>
-          <label className="btn">
-            Import backup
-            <input
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              disabled={!canWrite}
-              onChange={(e) => void restore(e.target)}
-            />
-          </label>
-        </div>
-        {message && <p role="status">{message}</p>}
-      </section>
-      <section className="panel flex flex-col items-start gap-3">
-        <h2 className="font-semibold">Algs</h2>
-        <Link href="/import" className="btn">
-          Import algs
-        </Link>
-      </section>
-      <section className="panel flex flex-col items-start gap-3">
-        <h2 className="font-semibold">Session</h2>
-        <button className="btn" onClick={() => void logout()}>
-          Log out on this device
-        </button>
-      </section>
+          </Button>
+          <Button asChild variant="outline">
+            <label className="has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+              Import backup
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                disabled={!canWrite}
+                onChange={(e) => void restore(e.target)}
+              />
+            </label>
+          </Button>
+          {message && (
+            <p role="status" className="w-full text-sm">
+              {message}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Second alg set</CardTitle>
+          <CardDescription>Paste a list of algs and preview it before anything changes.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline">
+            <Link href="/import">Import algs</Link>
+          </Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Session</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={() => void logout()}>
+            Log out on this device
+          </Button>
+        </CardContent>
+      </Card>
     </main>
+  );
+}
+
+const never = () => () => {};
+
+function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  // The saved theme is only known in the browser.
+  const mounted = useSyncExternalStore(never, () => true, () => false);
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      spacing={0}
+      aria-label="Theme"
+      value={mounted ? theme : ""}
+      onValueChange={(v) => v && setTheme(v)}
+    >
+      {["system", "light", "dark"].map((t) => (
+        <ToggleGroupItem key={t} value={t} className="px-4! capitalize">
+          {t}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }

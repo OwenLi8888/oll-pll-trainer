@@ -8,6 +8,7 @@ import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SortTable, type Column } from "@/components/SortTable";
 import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { Button } from "@/components/ui/button";
 import { ALL_MODES, MODES, type Mode } from "@/lib/modes";
 import { weakest } from "@/lib/practice";
 import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
@@ -206,7 +207,7 @@ export default function TimesPage() {
 
   if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+    <main className="mx-auto flex max-w-7xl flex-col gap-6 px-6 pt-6 pb-16">
       <h1 className="text-2xl font-semibold">Times</h1>
       <div className="flex flex-wrap gap-2">
         <SessionPicker value={session} onChange={setPicked} allowAll />
@@ -261,14 +262,14 @@ export default function TimesPage() {
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="View">
         {tabs.map((t) => (
-          <button
+          <Button
             key={t}
-            className={`btn ${t === tab ? "btn-primary" : ""}`}
+            variant={t === tab ? "default" : "outline"}
             aria-pressed={t === tab}
             onClick={() => setTab(t)}
           >
             {t}
-          </button>
+          </Button>
         ))}
       </div>
       {tab === "Weak cases" ? (
@@ -345,15 +346,15 @@ function WeakCases({ solves }: { solves: TimedSolve[] }) {
         })}
       </ol>
       {canWrite && (
-        <button
-          className="btn btn-primary"
+        <Button
+          
           onClick={() => {
             saveTrainer({ ...trainerSettings, only: weak.map((n) => n.id) });
             router.push("/train");
           }}
         >
           Practise these
-        </button>
+        </Button>
       )}
     </div>
   );

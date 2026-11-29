@@ -1,6 +1,7 @@
 "use client";
 
 import { editSolve } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 import { formatSolve, type Penalty } from "@/lib/times";
 import type { TimedSolve } from "@/lib/state";
 
@@ -11,23 +12,23 @@ export function SolveActions({ solve }: { solve: TimedSolve }) {
   return (
     <span className="inline-flex gap-1">
       {(["+2", "DNF"] as const).map((p) => (
-        <button
+        <Button
           key={p}
-          className={`btn min-h-8 px-2 text-xs ${solve.penalty === p ? "btn-primary" : ""}`}
+          variant={solve.penalty === p ? "default" : "outline"} size="sm"
           aria-pressed={solve.penalty === p}
           onClick={() => toggle(p)}
         >
           {p}
-        </button>
+        </Button>
       ))}
-      <button
-        className="btn min-h-8 px-2 text-xs"
+      <Button
+        variant="outline" size="sm"
         onClick={() => {
           if (window.confirm(`Delete ${formatSolve(solve)}?`)) editSolve(solve.id, { deleted: true });
         }}
       >
         Delete
-      </button>
+      </Button>
     </span>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { addSession, deleteSession, renameSession, useStore } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 import { DEFAULT_SESSION } from "@/lib/times";
 
 /** Chooses a session, and makes, renames or deletes one. `allowAll` adds "All sessions". */
@@ -51,15 +52,15 @@ export function SessionPicker({
       </select>
       {canWrite && (
         <>
-          <button className="btn" onClick={create}>
+          <Button variant="outline" onClick={create}>
             New session
-          </button>
-          <button className="btn" onClick={rename} disabled={!session}>
+          </Button>
+          <Button variant="outline" onClick={rename} disabled={!session}>
             Rename
-          </button>
-          <button className="btn" onClick={remove} disabled={!session}>
+          </Button>
+          <Button variant="outline" onClick={remove} disabled={!session}>
             {value === DEFAULT_SESSION ? "Empty" : "Delete session"}
-          </button>
+          </Button>
         </>
       )}
     </div>
