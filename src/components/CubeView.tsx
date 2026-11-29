@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { TwistyPlayer } from "cubing/twisty";
+import { cleanAlg, setupMoves, type Auf } from "@/lib/cube";
+import type { CaseSet } from "@/lib/types";
+
+/*
+ * cubing.js masks stickers by home piece. We show the cube after z2, so the
+ * yellow last layer is made of the D pieces (indices 4-7). For OLL only the
+ * yellow facelet of those pieces keeps its color.
+ */
+const facelets = (n: number, first: string, rest: string) =>
+  Array.from({ length: n }, (_, i) => (i === 0 ? first : rest));
+const orbit = (count: number, n: number) => ({
+  pieces: Array.from({ length: count }, (_, i) => ({
+    facelets: i >= 4 && i < 8 ? facelets(n, "regular", "ignored") : facelets(n, "regular", "regular"),
+  })),
+});
+const OLL_MASK = {
+  orbits: {
+    EDGES: orbit(12, 2),
+    CORNERS: orbit(8, 3),
+    CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: facelets(4, "regular", "regular") })) },
+  },
+};
+
+const UNDO: Record<Auf, string> = { "": "", U: "U'", U2: "U2", "U'": "U" };
+
+type Props = {
+  set: CaseSet;
+  alg: string;
+  view: "2D" | "3D";
+  /** Turn of the last layer after the case is set up. */
+  auf?: Auf;
+  /** Turn before the case is set up; changes which colors land where. */
+  preAuf?: Auf;
+  /** Load the alg so it can be played. */
+  playable?: boolean;
+  onPlayer?: (player: TwistyPlayer | null) => void;
+  className?: string;
+  label: string;
+};
+
+/** Draws a case from its alg with cubing.js: yellow on top, green in front. */
+export function CubeView({
+  set,
+  alg,
+  view,
+  auf = "",
+  preAuf = "",
+  playable = false,
+  onPlayer,
+  className = "",
+  label,
+}: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Thumbnails wait until they are near the viewport, so a 78 card grid stays fast.
+  useEffect(() => {
+    if (visible || !host.current) return;
+    const seen = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && setVisible(true),
+      { rootMargin: "300px" },
+    );
+    seen.observe(host.current);
+    return () => seen.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    let player: TwistyPlayer | null = null;
+    (async () => {
+      try {
+        const [{ TwistyPlayer }, setup] = await Promise.all([
+          import("cubing/twisty"),
+          setupMoves(alg, auf),
+        ]);
+        if (cancelled || !host.current) return;
+        player = new TwistyPlayer({
+          puzzle: "3x3x3",
+          visualization: view === "3D" ? "3D" : "experimental-2D-LL",
+          experimentalSetupAlg: ["z2", preAuf, setup].filter(Boolean).join(" "),
+          alg: playable ? [UNDO[auf], cleanAlg(alg)].filter(Boolean).join(" ") : "",
+          background: "none",
+          controlPanel: "none",
+          hintFacelets: "none",
+          cameraLatitude: 32,
+          cameraLongitude: 28,
+          ...(set === "OLL" ? { experimentalStickeringMaskOrbits: OLL_MASK as never } : {}),
+        });
+        player.style.width = "100%";
+        player.style.height = "100%";
+        host.current.replaceChildren(player);
+        setFailed(false);
+        onPlayer?.(player);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      player?.remove();
+      onPlayer?.(null);
+    };
+  }, [visible, set, alg, view, auf, preAuf, playable, onPlayer]);
+
+  return (
+    <div className={`relative ${className}`} role="img" aria-label={label}>
+      <div ref={host} className="absolute inset-0" />
+      {failed && (
+        <p className="absolute inset-0 grid place-items-center text-center text-xs text-muted">
+          Cannot draw this alg
+        </p>
+      )}
+    </div>
+  );
+}
