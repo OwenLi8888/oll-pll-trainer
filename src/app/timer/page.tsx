@@ -142,6 +142,17 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
           />
           Show time while solving
         </label>
+        {info.stages.length > 1 && (
+          <label className="flex min-h-9 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={settings.trackStages}
+              onChange={() => set({ trackStages: !settings.trackStages })}
+            />
+            {`Track stages: ${info.stages.join(", ")}`}
+          </label>
+        )}
         {ofCase && (
           <>
             <fieldset>

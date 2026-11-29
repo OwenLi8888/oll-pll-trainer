@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SolveTimer } from "@/components/SolveTimer";
-import type { Mode } from "@/lib/modes";
+import { MODES, type Mode } from "@/lib/modes";
 import { addSolve, saveTrainer, useStore } from "@/lib/store";
 import {
   DEFAULT_SESSION,
@@ -16,6 +16,8 @@ import {
   summarize,
 } from "@/lib/times";
 import type { TrainerSettings } from "@/lib/trainer";
+
+const NO_STAGES: string[] = [];
 
 /** The timer with the current session's figures for one kind of solve. */
 export function TimerPanel({
@@ -44,6 +46,7 @@ export function TimerPanel({
   );
   const stats = useMemo(() => summarize(inSession.map(resultOf)), [inSession]);
   const last = inSession.at(-1);
+  const stages = settings.trackStages ? MODES[mode].stages : NO_STAGES;
   const lastCase = last && cases.find((c) => c.id === last.caseId);
   const figures: [string, string][] = [
     ["Solves", String(stats.count)],
@@ -59,13 +62,15 @@ export function TimerPanel({
         last={last}
         showTime={settings.showTime}
         enabled={enabled}
-        onSolve={(ms, dnf) => {
+        stages={stages}
+        onSolve={(ms, dnf, splits) => {
           addSolve({
             caseId,
             sessionId,
             ms,
             ...(mode === "drill" ? {} : { mode }),
             ...(scramble ? { scramble } : {}),
+            ...(splits.length ? { splits } : {}),
             ...(dnf ? { penalty: "DNF" as const } : {}),
           });
           onDone();
@@ -78,6 +83,11 @@ export function TimerPanel({
         >
           <span>{`Last: ${formatSolve(last)}${lastCase ? `, ${lastCase.displayName}` : ""}`}</span>
           <SolveActions solve={last} />
+        </p>
+      )}
+      {last?.splits && (
+        <p className="text-center text-sm text-muted tabular-nums" data-testid="last-splits">
+          {last.splits.map((t, i) => `${MODES[mode].stages[i]} ${formatResult(t)}`).join(", ")}
         </p>
       )}
       <dl className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular-nums">

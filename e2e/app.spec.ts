@@ -468,8 +468,10 @@ test("timer page scrambles and records each kind of solve", async ({ page }) => 
     await ready();
     const used = (await scramble.textContent())!;
     await timeScramble(page);
-    await page.waitForTimeout(150);
-    await page.keyboard.press("Enter");
+    for (let i = name === "Full solve" ? 4 : name === "Cross + first pair" ? 2 : 1; i > 0; i--) {
+      await page.waitForTimeout(100);
+      await page.keyboard.press("Enter");
+    }
     await expect(page.getByTestId("last-solve")).toContainText("Last: 0.");
     await expect(scramble).not.toHaveText(used); // a fresh one for the next solve
     await ready();
@@ -491,6 +493,63 @@ test("timer page scrambles and records each kind of solve", async ({ page }) => 
   }
   await expect(page.locator("tbody a").first()).toHaveText(/^PLL /);
   expect(errors).toEqual([]);
+});
+
+test("each press in a full solve ends a stage", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/timer`);
+  const timer = page.getByTestId("timer");
+  const splits = page.getByTestId("last-splits");
+  await timeScramble(page);
+  const current = page.getByTestId("stages").locator("[aria-current=step]");
+  for (const [i, name] of ["Cross", "F2L", "OLL", "PLL"].entries()) {
+    await expect(current).toHaveText(name);
+    await expect(timer).toHaveAttribute("data-phase", "running");
+    await page.waitForTimeout(200);
+    // Both clicks and keys work.
+    if (i % 2) await page.keyboard.press("Space");
+    else await page.getByTestId("timer-stop").click();
+  }
+  await expect(timer).not.toHaveAttribute("data-phase", "running");
+  await expect(splits).toHaveText(/^Cross 0\.\d\d, F2L 0\.\d\d, OLL 0\.\d\d, PLL 0\.\d\d$/);
+
+  // A DNF keeps the stages that were finished.
+  await timeScramble(page);
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("last-solve")).toContainText("Last: DNF(");
+  await expect(splits).toHaveText(/^Cross 0\.\d\d$/);
+
+  // Hidden time shows only which stage it is.
+  await page.getByLabel("Show time while solving").uncheck();
+  await timeScramble(page);
+  await expect(timer).not.toContainText(/\d\.\d\d/);
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("stages")).toContainText("Cross done");
+  for (let i = 0; i < 3; i++) {
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Space");
+  }
+  await expect(splits).toContainText("PLL 0.");
+
+  // Off: one press stops.
+  await page.getByLabel(/^Track stages/).uncheck();
+  await timeScramble(page);
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Space");
+  await expect(timer).not.toHaveAttribute("data-phase", "running");
+  await expect(splits).toHaveCount(0);
+  const wait = synced(page);
+  await page.getByTestId("last-solve").getByRole("button", { name: "+2" }).click();
+  await wait;
+  const saved = await (await page.request.get(`${PRIVATE}/api/state`)).json();
+  type Saved = { ms: number; splits?: number[]; penalty?: string };
+  const done = (Object.values(saved.state.solves) as Saved[]).filter((s) => s.splits?.length === 4);
+  expect(done).toHaveLength(2);
+  for (const s of done) expect(s.splits!.reduce((a, b) => a + b)).toBe(s.ms); // stages add up exactly
 });
 
 test("import preview and backup round trip", async ({ page }) => {

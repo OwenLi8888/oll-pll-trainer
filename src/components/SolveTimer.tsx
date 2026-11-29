@@ -8,6 +8,9 @@ type Phase = "idle" | "holding" | "ready" | "running" | "stopped";
 const HOLD_MS = 300;
 // Ignores the rest of the tap or key press that stopped the timer.
 const SETTLE_MS = 400;
+// Two presses closer than this are one press that bounced.
+const BOUNCE_MS = 60;
+const NO_STAGES: string[] = [];
 
 const HINT: Record<Phase, string> = {
   idle: "Hold space or this box, let go to start",
@@ -29,6 +32,7 @@ export function SolveTimer({
   last,
   showTime,
   enabled,
+  stages = NO_STAGES,
   onSolve,
 }: {
   last: Solve | undefined;
@@ -36,21 +40,28 @@ export function SolveTimer({
   showTime: boolean;
   /** Whether a solve may start. */
   enabled: boolean;
-  onSolve: (ms: number, dnf: boolean) => void;
+  /** With two or more, each press ends one and the last ends the solve. */
+  stages?: string[];
+  /** `splits` are the ms spent on each finished stage. */
+  onSolve: (ms: number, dnf: boolean, splits: number[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(0);
+  const [marks, setMarks] = useState<number[]>([]); // when each finished stage ended
   const onSolveRef = useRef(onSolve);
   const enabledRef = useRef(enabled);
+  const stagesRef = useRef(stages);
   useEffect(() => {
     onSolveRef.current = onSolve;
     enabledRef.current = enabled;
-  }, [onSolve, enabled]);
+    stagesRef.current = stages;
+  }, [onSolve, enabled, stages]);
   const machine = useRef<{ press: (dnf?: boolean) => void; release: () => void; abort: () => void } | null>(null);
 
   useEffect(() => {
     let current: Phase = "idle";
     let startedAt = 0;
+    let ends: number[] = [];
     let wait: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     const go = (p: Phase) => {
@@ -73,11 +84,21 @@ export function SolveTimer({
         wait = setTimeout(() => go("ready"), HOLD_MS);
       } else if (current === "running") {
         const ms = Math.round(performance.now() - startedAt);
+        const stages = stagesRef.current;
+        if (!dnf && stages.length > 1) {
+          if (ends.length && ms - ends[ends.length - 1] < BOUNCE_MS) return;
+          ends = [...ends, ms];
+          setMarks(ends);
+          if (ends.length < stages.length) return;
+        }
         cancelAnimationFrame(frame);
         setShown(ms);
         go("stopped");
         wait = setTimeout(() => go("idle"), SETTLE_MS);
-        if (ms <= MAX_SOLVE_MS) onSolveRef.current(ms, dnf);
+        if (ms <= MAX_SOLVE_MS) {
+          const splits = ends.map((end, i) => end - (ends[i - 1] ?? 0));
+          onSolveRef.current(ms, dnf, splits);
+        }
       }
     };
     const release = () => {
@@ -85,6 +106,8 @@ export function SolveTimer({
       else if (current === "ready") {
         startedAt = performance.now();
         setShown(0);
+        ends = [];
+        setMarks(ends);
         go("running");
         frame = requestAnimationFrame(tick);
       }
@@ -130,6 +153,7 @@ export function SolveTimer({
   }, []);
 
   const busy = phase === "running" || phase === "stopped";
+  const staged = stages.length > 1;
   const armed = phase === "holding" || phase === "ready";
   return (
     <div className="flex flex-col items-center gap-1">
@@ -158,14 +182,37 @@ export function SolveTimer({
           {phase === "running"
             ? showTime
               ? formatResult(shown)
-              : "Solving"
+              : staged
+                ? stages[Math.min(marks.length, stages.length - 1)]
+                : "Solving"
             : armed
               ? "0.00"
               : last
                 ? formatSolve(last)
                 : "0.00"}
         </span>
-        <span className="text-xs text-muted">{HINT[phase]}</span>
+        <span className="text-xs text-muted">
+          {phase === "running" && staged
+            ? marks.length < stages.length - 1
+              ? `Any key or tap: ${stages[marks.length]} done. Esc is a DNF.`
+              : `Any key or tap: ${stages[marks.length]} done, stops. Esc is a DNF.`
+            : HINT[phase]}
+        </span>
+        {staged && phase === "running" && (
+          <ol className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm" data-testid="stages">
+            {stages.map((name, i) => (
+              <li
+                key={name}
+                aria-current={i === marks.length ? "step" : undefined}
+                className={i === marks.length ? "font-semibold text-ink" : "text-muted"}
+              >
+                {name}
+                {i < marks.length &&
+                  (showTime ? ` ${formatResult(marks[i] - (marks[i - 1] ?? 0))}` : " done")}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </div>
   );

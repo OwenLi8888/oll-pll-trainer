@@ -21,6 +21,7 @@ export type TrainerSettings = {
   showTime: boolean; // while solving; the result always shows
   sessionId: string; // where new times are recorded
   solveMode: TimerMode; // what the Timer page is timing
+  trackStages: boolean; // each press ends a stage instead of the whole solve
   /** Which cases its OLL and PLL scrambles give, and from which angle. No groups means all. */
   scrambleStatuses: Status[];
   scrambleGroups: string[];
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   showTime: true,
   sessionId: DEFAULT_SESSION,
   solveMode: "333",
+  trackStages: true,
   scrambleStatuses: ["white", "yellow", "green"],
   scrambleGroups: [],
   scrambleAngle: "random",
@@ -103,6 +105,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     sessionId:
       typeof raw.sessionId === "string" && validId(raw.sessionId) ? raw.sessionId : d.sessionId,
     solveMode: isTimerMode(raw.solveMode) ? raw.solveMode : d.solveMode,
+    trackStages: bool(raw.trackStages, d.trackStages),
     scrambleStatuses: pick(raw.scrambleStatuses, STATUSES, d.scrambleStatuses),
     scrambleGroups: groups(raw.scrambleGroups, d.scrambleGroups),
     scrambleAngle: raw.scrambleAngle === "best" ? "best" : "random",
