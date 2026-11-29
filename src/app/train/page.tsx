@@ -19,6 +19,8 @@ import {
   MIN_SECONDS,
   secondsFor,
   shuffleBag,
+  TURN_NAMES,
+  turnFor,
   type TrainerSettings,
 } from "@/lib/trainer";
 import { STATUSES, type Case, type CaseSet, type Status } from "@/lib/types";
@@ -27,7 +29,7 @@ const GROUPS = [...new Set(SEED.map(groupKey))];
 const SETS: CaseSet[] = ["OLL", "PLL"];
 const toggle = <T,>(list: T[], item: T) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
-const randomTurn = () => Math.floor(Math.random() * 4);
+const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
   const { cases, trainerSettings: settings, canWrite, sync } = useStore();
@@ -68,12 +70,12 @@ export default function TrainPage() {
   );
 }
 
-type Round = { bag: string[]; index: number; turn: number; preAuf: Auf; step: number };
+type Round = { bag: string[]; index: number; random: number; preAuf: Auf; step: number };
 const newRound = (bag: string[], step: number): Round => ({
   bag,
   index: 0,
-  turn: randomTurn(),
-  preAuf: aufOf(randomTurn()),
+  random: Math.random(),
+  preAuf: randomAuf(),
   step,
 });
 
@@ -99,7 +101,7 @@ function Session({
   const next = useCallback(() => {
     setRound((r) => {
       if (r.index + 1 < r.bag.length)
-        return { ...r, index: r.index + 1, turn: randomTurn(), preAuf: aufOf(randomTurn()), step: r.step + 1 };
+        return { ...r, index: r.index + 1, random: Math.random(), preAuf: randomAuf(), step: r.step + 1 };
       return newRound(shuffleBag(poolIds, r.bag[r.index]), r.step + 1);
     });
   }, [poolIds]);
@@ -150,8 +152,7 @@ function Session({
     );
 
   const showAlg = settings.showAlg || revealedStep === round.step;
-  // The saved angle, plus a random turn when that is on.
-  const auf = aufOf(current.turns + (settings.randomAuf ? round.turn : 0));
+  const auf = aufOf(current.turns + turnFor(settings, round.random));
   const auto = settings.mode === "auto" && !timing;
   return (
     <section className="flex flex-col gap-3">
@@ -174,7 +175,7 @@ function Session({
           alg={activeAlg(current)}
           view={settings.view}
           auf={auf}
-          preAuf={settings.randomAuf ? round.preAuf : ""}
+          preAuf={settings.orientation === "random" ? round.preAuf : ""}
           className="h-full w-full"
           label="Case to solve"
         />
@@ -414,8 +415,37 @@ function Settings({
           )}
         </fieldset>
         <fieldset>
+          <legend className="font-medium">Orientation</legend>
+          {(
+            [
+              ["best", "Best angle (your saved one, no extra U moves)"],
+              ["random", "Random"],
+            ] as const
+          ).map(([value, text]) => (
+            <label key={value} className="flex min-h-9 items-center gap-2">
+              <input
+                type="radio"
+                name="orientation"
+                className="size-5"
+                checked={settings.orientation === value}
+                onChange={() => set({ orientation: value })}
+              />
+              {text}
+            </label>
+          ))}
+          {settings.orientation === "random" && (
+            <div className="pl-7">
+              {TURN_NAMES.map((name, turn) =>
+                check(name, settings.turns.includes(turn), () => {
+                  const turns = toggle(settings.turns, turn).sort();
+                  if (turns.length) set({ turns }); // at least one has to stay
+                }),
+              )}
+            </div>
+          )}
+        </fieldset>
+        <fieldset>
           <legend className="font-medium">Display</legend>
-          {check("Random AUF", settings.randomAuf, () => set({ randomAuf: !settings.randomAuf }))}
           {check("Always show alg", settings.showAlg, () => set({ showAlg: !settings.showAlg }))}
           {check("3D view", settings.view === "3D", () =>
             set({ view: settings.view === "3D" ? "2D" : "3D" }),

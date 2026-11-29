@@ -7,7 +7,10 @@ export type TrainerSettings = {
   groups: string[]; // "OLL: Dot"; empty means every group
   mode: "auto" | "manual";
   seconds: number;
-  randomAuf: boolean;
+  /** best: the saved angle with no extra U moves. random: turned from there. */
+  orientation: "best" | "random";
+  /** Quarter turns clockwise that random may pick. Empty means all. */
+  turns: number[];
   showAlg: boolean;
   view: "3D" | "2D";
   timer: boolean; // time each solve instead of only flashing cases
@@ -21,7 +24,8 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   groups: [],
   mode: "manual",
   seconds: 8,
-  randomAuf: true,
+  orientation: "random",
+  turns: [0, 1, 2, 3],
   showAlg: false,
   view: "3D",
   timer: false,
@@ -35,6 +39,15 @@ export const MAX_SECONDS = 30;
 /** Cases per 60 seconds at a pace, and the pace for that many cases. */
 export const casesPerMinute = (seconds: number) => Math.round(60 / seconds);
 export const secondsFor = (perMinute: number) => Math.round(6000 / perMinute) / 100;
+
+export const TURN_NAMES = ["Not turned", "Clockwise", "Flipped (180)", "Counterclockwise"];
+
+/** The turn to add for a case, from a random number in [0, 1). */
+export function turnFor(s: TrainerSettings, random: number): number {
+  if (s.orientation === "best") return 0;
+  const allowed = s.turns.length ? s.turns : [0, 1, 2, 3];
+  return allowed[Math.floor(random * allowed.length)];
+}
 
 export const groupKey = (c: { set: CaseSet; group: string }) => `${c.set}: ${c.group}`;
 
@@ -53,7 +66,13 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
       : d.groups,
     mode: raw.mode === "auto" || raw.mode === "manual" ? raw.mode : d.mode,
     seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds * 100) / 100)),
-    randomAuf: bool(raw.randomAuf, d.randomAuf),
+    orientation:
+      raw.orientation === "best" || raw.orientation === "random"
+        ? raw.orientation
+        : raw.randomAuf === false // the older on/off setting
+          ? "best"
+          : d.orientation,
+    turns: pick(raw.turns, [0, 1, 2, 3], d.turns),
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
     timer: bool(raw.timer, d.timer),

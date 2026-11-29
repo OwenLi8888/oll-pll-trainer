@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
-import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, inPool, shuffleBag } from "@/lib/trainer";
+import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
 const T2 = "2026-01-02T00:00:00.000Z";
@@ -92,6 +92,18 @@ describe("trainer", () => {
       expect(casesPerMinute(secondsFor(n))).toBe(n);
       expect(cleanTrainerSettings({ seconds: secondsFor(n) }).seconds).toBe(secondsFor(n));
     }
+  });
+  it("picks only the orientations asked for", () => {
+    const all = [0, 0.25, 0.5, 0.75, 0.999];
+    const turns = (s: object) => [...new Set(all.map((r) => turnFor({ ...DEFAULT_SETTINGS, ...s }, r)))];
+    expect(turns({})).toEqual([0, 1, 2, 3]);
+    expect(turns({ turns: [1, 3] })).toEqual([1, 3]);
+    expect(turns({ turns: [] })).toEqual([0, 1, 2, 3]);
+    expect(turns({ orientation: "best", turns: [2] })).toEqual([0]);
+    // The setting this replaced still counts.
+    expect(cleanTrainerSettings({ randomAuf: false }).orientation).toBe("best");
+    expect(cleanTrainerSettings({ randomAuf: true }).orientation).toBe("random");
+    expect(cleanTrainerSettings({ turns: [9, 2] }).turns).toEqual([2]);
   });
   it("filters by any combination", () => {
     const cases = buildCases(withCase("PLL-T", "green", T1));

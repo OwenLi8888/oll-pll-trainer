@@ -351,6 +351,29 @@ test("import preview and backup round trip", async ({ page }) => {
   await expect(page.getByTestId("PLL-T")).toContainText("Tee");
 });
 
+test("trainer orientation, with no extra U moves at the best angle", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  await page.getByLabel("Always show alg").check();
+  const alg = page.getByTestId("alg");
+  const prefixes = async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      seen.add((await alg.textContent())!.match(/^\((U'|U2|U)\) /)?.[1] ?? "");
+      await page.keyboard.press("Space");
+    }
+    return [...seen];
+  };
+  await page.getByLabel(/^Best angle/).check();
+  expect(await prefixes()).toEqual([""]);
+  await page.getByLabel("Random", { exact: true }).check();
+  for (const name of ["Not turned", "Counterclockwise", "Flipped (180)"])
+    await page.getByLabel(name, { exact: true }).uncheck();
+  expect(await prefixes()).toEqual(["U'"]); // turned clockwise, so U' undoes it
+  await page.getByLabel("Clockwise", { exact: true }).click();
+  await expect(page.getByLabel("Clockwise", { exact: true })).toBeChecked(); // one has to stay
+});
+
 test("every case draws, and 3D plays", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
