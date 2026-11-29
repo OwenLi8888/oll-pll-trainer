@@ -550,6 +550,14 @@ test("each press in a full solve ends a stage", async ({ page }) => {
   const done = (Object.values(saved.state.solves) as Saved[]).filter((s) => s.splits?.length === 4);
   expect(done).toHaveLength(2);
   for (const s of done) expect(s.splits!.reduce((a, b) => a + b)).toBe(s.ms); // stages add up exactly
+
+  await page.getByRole("link", { name: "Times", exact: true }).click();
+  const stats = page.getByTestId("stage-stats");
+  await expect(stats).toContainText("Stages, from 2 solves");
+  for (const name of ["Cross", "F2L", "OLL", "PLL"])
+    await expect(stats.getByRole("row").filter({ hasText: name })).toContainText(/\d%/);
+  await page.getByLabel("Sort by").selectOption("F2L");
+  await expect(page.getByRole("table", { name: "Solves" }).locator("tbody tr")).toHaveCount(4);
 });
 
 test("import preview and backup round trip", async ({ page }) => {

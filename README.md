@@ -108,6 +108,8 @@ Turn on **Solve timer** on the Train page. Hold space (or the timer box) until i
 to start, and press any key or tap anywhere to stop. Esc stops it as a DNF. The running clock can be
 hidden; the result always shows. Each time is saved with its case and session.
 
+Solves timed in stages also get best, mean, ao5 and share of the solve per stage.
+
 The Times page lists every solve with +2, DNF and delete, shows current and best single, mo3, ao5,
 ao12, ao50 and ao100 plus the mean, and sorts by any column. Filter by session, case or status, or
 compare totals by case and by session. Averages drop the best and worst 5% (at least one each). In

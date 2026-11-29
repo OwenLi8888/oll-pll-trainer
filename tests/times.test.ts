@@ -10,6 +10,7 @@ import {
   meanOf,
   progress,
   resultOf,
+  stageStats,
   summarize,
   type Solve,
 } from "@/lib/times";
@@ -64,6 +65,24 @@ describe("statistics", () => {
     }
     expect(chartTicks([1000, 5000])).toEqual([1000, 2000, 3000, 4000, 5000]);
     expect(chartTicks([])).toEqual([]);
+  });
+  it("works out stages from complete, finished solves", () => {
+    const rows = stageStats(
+      [
+        solve({ splits: [1000, 3000] }),
+        solve({ splits: [2000, 4000], penalty: "+2" }),
+        solve({ splits: [9000] }),
+        solve({ splits: [9000, 9000], penalty: "DNF" }),
+        solve(),
+      ],
+      ["Cross", "First pair"],
+    );
+    expect(rows.map((r) => [r.name, r.count, r.best, r.mean])).toEqual([
+      ["Cross", 2, 1000, 1500],
+      ["First pair", 2, 3000, 3500],
+    ]);
+    expect(rows.map((r) => r.share)).toEqual([0.3, 0.7]);
+    expect(stageStats([], ["Cross"])[0]).toMatchObject({ count: 0, best: null, share: null });
   });
   it("formats and sorts", () => {
     expect(formatResult(12345)).toBe("12.34");

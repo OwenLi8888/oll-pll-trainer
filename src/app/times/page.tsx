@@ -21,6 +21,7 @@ import {
   resultOf,
   rolling,
   solveMode,
+  stageStats,
   summarize,
   type Result,
   type Summary,
@@ -165,6 +166,9 @@ export default function TimesPage() {
       timeColumn("mo3", (r) => r.mo3),
       timeColumn("ao5", (r) => r.ao5),
       timeColumn("ao12", (r) => r.ao12),
+      ...MODES[mode].stages.map((name, i) =>
+        timeColumn(name, (r) => r.solve.splits?.[i] ?? null),
+      ),
       ...(ofCase
         ? [
             { name: "Case", value: (r: SolveRow) => r.c.id, cell: (r: SolveRow) => caseLink(r.c) },
@@ -257,6 +261,7 @@ export default function TimesPage() {
       </div>
 
       <Stats results={results} />
+      {MODES[mode].stages.length > 1 && <Stages solves={shown} stages={MODES[mode].stages} />}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="View">
         {tabs.map((t) => (
@@ -355,6 +360,41 @@ function WeakCases({ solves }: { solves: TimedSolve[] }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** Where the time goes in solves that were timed stage by stage. */
+function Stages({ solves, stages }: { solves: TimedSolve[]; stages: string[] }) {
+  const rows = useMemo(() => stageStats(solves, stages), [solves, stages]);
+  const count = rows[0].count;
+  if (count === 0) return null;
+  return (
+    <section className="panel flex flex-col gap-2 overflow-x-auto" data-testid="stage-stats">
+      <h2 className="font-semibold">{`Stages, from ${count} ${count === 1 ? "solve" : "solves"}`}</h2>
+      <table className="w-full text-sm tabular-nums" aria-label="Stages">
+        <thead>
+          <tr className="border-b border-line text-left">
+            {["Stage", "Best", "Mean", "Current ao5", "Best ao5", "Share of solve"].map((h) => (
+              <th key={h} className="py-1 pr-3 font-medium whitespace-nowrap">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <td className="py-1 pr-3 whitespace-nowrap">{r.name}</td>
+              <td className="py-1 pr-3">{formatResult(r.best)}</td>
+              <td className="py-1 pr-3 font-semibold">{formatResult(r.mean)}</td>
+              <td className="py-1 pr-3">{formatResult(r.currentAo5)}</td>
+              <td className="py-1 pr-3">{formatResult(r.bestAo5)}</td>
+              <td className="py-1 pr-3">{r.share === null ? "-" : `${Math.round(r.share * 100)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 

@@ -126,6 +126,27 @@ export const formatSolve = (s: Pick<Solve, "ms" | "penalty">) =>
     ? `DNF(${formatResult(s.ms)})`
     : formatResult(resultOf(s)) + (s.penalty === "+2" ? "+" : "");
 
+/** Per stage, over finished solves that have every stage. `share` is its part of the total time. */
+export function stageStats(solves: Pick<Solve, "penalty" | "splits">[], stages: string[]) {
+  const full = solves.flatMap((s) =>
+    s.splits?.length === stages.length && s.penalty !== "DNF" ? [s.splits] : [],
+  );
+  const total = sum(full.flat());
+  return stages.map((name, i) => {
+    const xs = full.map((splits) => splits[i]);
+    const s = summarize(xs);
+    return {
+      name,
+      count: xs.length,
+      best: s.best,
+      mean: s.mean,
+      currentAo5: s.currentAo5,
+      bestAo5: s.bestAo5,
+      share: total ? sum(xs) / total : null,
+    };
+  });
+}
+
 /** For the graph: each solve with the ao5 ending there, and whether it beat every earlier one. */
 export function progress<T extends Pick<Solve, "ms" | "penalty">>(solves: T[]) {
   const results = solves.map(resultOf);
