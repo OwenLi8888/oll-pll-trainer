@@ -57,7 +57,7 @@ function saveState(state: AppState) {
 }
 
 function toLogin() {
-  window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
 }
 
 async function load() {
@@ -67,7 +67,10 @@ async function load() {
     const body = await res.json();
     const canWrite = body.canWrite === true;
     writeLocal(WRITE_KEY, canWrite ? "1" : "0");
-    if (!res.ok) return set({ canWrite, sync: res.status === 503 ? "unconfigured" : "offline" });
+    if (!res.ok) {
+      const down = res.status === 503 ? "unconfigured" : "offline";
+      return set({ canWrite, sync: canWrite ? down : "readonly" });
+    }
     const server = parseState(body.state);
     if (!canWrite)
       return set({
@@ -195,7 +198,7 @@ export async function logout() {
   } catch {
     // nothing stored
   }
-  window.location.assign("/login");
+  window.location.replace("/login");
 }
 
 function subscribe(listener: () => void) {
