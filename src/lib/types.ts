@@ -1,0 +1,33 @@
+export type CaseSet = "OLL" | "PLL";
+/** white = don't know, yellow = learning, green = learned */
+export type Status = "white" | "yellow" | "green";
+export const STATUSES: Status[] = ["white", "yellow", "green"];
+
+/** Static JPerm data. Never edited by the app. */
+export type SeedCase = {
+  id: string; // "OLL-21", "PLL-T"
+  set: CaseSet;
+  number: number;
+  jpermName: string;
+  group: string;
+  jpermAlg: string;
+  jpermAltAlgs: string[];
+};
+
+/** The user's edits to one case, keyed by case id in the overlay. */
+export type CaseEdit = {
+  displayName?: string;
+  myAlg?: string | null;
+  status?: Status;
+  notes?: string;
+  updatedAt: string;
+};
+
+/** Seed plus edits, as the UI sees it. */
+export type Case = SeedCase & {
+  displayName: string;
+  myAlg: string | null;
+  status: Status;
+  notes: string;
+  updatedAt: string;
+};
