@@ -864,8 +864,9 @@ test("timer page: big time, scramble on top, session on the left", async ({ page
     expect(clock).toEqual({ x: 0, y: 0, width, height });
     const digits = (await text.boundingBox())!;
     expect(Math.abs(digits.x + digits.width / 2 - width / 2)).toBeLessThan(2);
-    // The hint sits under the digits, so the pair is centered rather than the digits alone.
-    expect(Math.abs(digits.y + digits.height / 2 - height / 2)).toBeLessThan(40);
+    expect(Math.abs(digits.y + digits.height / 2 - height / 2)).toBeLessThan(2);
+    // Nothing but the clock.
+    expect((await page.getByTestId("timer").innerText()).trim()).toMatch(/^[\d:.]+$/);
   }
   await page.waitForTimeout(150);
   await page.keyboard.press("Space");

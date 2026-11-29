@@ -16,7 +16,7 @@ const HINT: Record<Phase, string> = {
   idle: "Hold space or this box, let go to start",
   holding: "Keep holding",
   ready: "Let go to start",
-  running: "Any key or tap stops. Esc is a DNF.",
+  running: "", // nothing under the clock during a solve
   stopped: "Saved",
 };
 const COLOR: Record<Phase, string> = {
@@ -230,15 +230,18 @@ export function SolveTimer({
             {`(${change > 0 ? "+" : "-"}${formatResult(Math.abs(change))})`}
           </span>
         )}
-        <span className={`text-muted-foreground ${large ? "mt-2 text-sm" : "text-xs"}`}>
-          {phase === "running" && staged
-            ? marks.length < stages.length - 1
-              ? `Any key or tap: ${stages[marks.length]} done. Esc is a DNF.`
-              : `Any key or tap: ${stages[marks.length]} done, stops. Esc is a DNF.`
-            : HINT[phase]}
+        {/* Out of the flow while alone on screen, so the digits stay put when it goes. */}
+        <span
+          className={`min-h-4 text-muted-foreground ${
+            !large ? "text-xs" : active ? "absolute inset-x-0 bottom-[22%] text-center text-sm" : "mt-2 text-sm"
+          }`}
+        >
+          {HINT[phase]}
         </span>
         {staged && phase === "running" && (
-          <ol className={`mt-1 flex flex-wrap justify-center gap-x-4 ${large ? "text-xl" : "text-sm"}`}
+          <ol className={`flex flex-wrap justify-center gap-x-4 ${
+              large ? "absolute inset-x-0 bottom-[22%] text-xl" : "mt-1 text-sm"
+            }`}
             data-testid="stages"
           >
             {stages.map((name, i) => (
