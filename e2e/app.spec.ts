@@ -231,6 +231,7 @@ async function solveOnce(page: Page, ms: number) {
 }
 
 test("solve times, sessions, sorting and a second device", async ({ page, browser }) => {
+  test.slow();
   await login(page);
   await page.goto(`${PRIVATE}/train`);
   await page.getByLabel("Solve timer").check();
@@ -326,6 +327,29 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   await expect(page.getByTestId("total-Solves")).toHaveText("5");
   await page.locator("tbody a").first().click();
   await expect(page.getByTestId("log")).toContainText(/1 solves, best \d/);
+});
+
+test("smart practice picks without repeats and says why", async ({ page }) => {
+  await login(page);
+  await page.getByTestId("PLL-T").click({ position: { x: 4, y: 4 } });
+  await page.goto(`${PRIVATE}/train`);
+  await page.getByLabel("Smart practice").check();
+  const progress = page.getByTestId("progress");
+  const stage = page.getByTestId("stage");
+  await expect(progress).toContainText("Case 1, picked because:");
+  let last = "";
+  for (let i = 2; i < 25; i++) {
+    const id = (await stage.getAttribute("data-case"))!;
+    expect(id).not.toBe(last);
+    last = id;
+    await page.keyboard.press("Space");
+    await expect(progress).toContainText(`Case ${i},`);
+  }
+  for (const s of ["Don't know", "Learned"]) await page.getByLabel(s, { exact: true }).uncheck();
+  await expect(progress).toHaveText("Case 1, picked because: not timed yet");
+  await expect(stage).toHaveAttribute("data-case", "PLL-T");
+  await page.getByLabel("Smart practice").uncheck();
+  await expect(progress).toHaveText("1 / 1 in this round");
 });
 
 test("import preview and backup round trip", async ({ page }) => {

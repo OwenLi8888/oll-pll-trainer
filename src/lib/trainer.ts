@@ -11,6 +11,7 @@ export type TrainerSettings = {
   orientation: "best" | "random";
   /** Quarter turns clockwise that random may pick. Empty means all. */
   turns: number[];
+  smart: boolean; // show cases that need practice more often
   showAlg: boolean;
   view: "3D" | "2D";
   timer: boolean; // time each solve instead of only flashing cases
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   seconds: 8,
   orientation: "random",
   turns: [0, 1, 2, 3],
+  smart: false,
   showAlg: false,
   view: "3D",
   timer: false,
@@ -73,6 +75,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
           ? "best"
           : d.orientation,
     turns: pick(raw.turns, [0, 1, 2, 3], d.turns),
+    smart: bool(raw.smart, d.smart),
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
     timer: bool(raw.timer, d.timer),

@@ -8,7 +8,8 @@ import { SolveActions } from "@/components/SolveActions";
 import { SolveTimer } from "@/components/SolveTimer";
 import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
 import { aufOf, type Auf } from "@/lib/cube";
-import { activeAlg, SEED } from "@/lib/state";
+import { needs, pickCase } from "@/lib/practice";
+import { activeAlg, SEED, type TimedSolve } from "@/lib/state";
 import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
 import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
 import {
@@ -32,15 +33,29 @@ const toggle = <T,>(list: T[], item: T) =>
 const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
-  const { cases, trainerSettings: settings, canWrite, sync } = useStore();
+  const { cases, solves, trainerSettings: settings, canWrite, sync } = useStore();
   if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
   // Any pool change starts a fresh round; status edits made while training do not.
-  const poolKey = JSON.stringify([settings.sets, settings.statuses, settings.groups]);
+  const poolKey = JSON.stringify([
+    settings.sets,
+    settings.statuses,
+    settings.groups,
+    settings.smart,
+  ]);
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <h1 className="sr-only">Trainer</h1>
-      {canWrite && (
-        <div className="flex flex-wrap justify-center gap-x-6 text-sm font-medium">
+      <div className="flex flex-wrap justify-center gap-x-6 text-sm font-medium">
+        <label className="flex min-h-9 items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={settings.smart}
+            onChange={() => saveTrainer({ ...settings, smart: !settings.smart })}
+          />
+          Smart practice
+        </label>
+        {canWrite && (
           <label className="flex min-h-9 items-center gap-2">
             <input
               type="checkbox"
@@ -50,7 +65,8 @@ export default function TrainPage() {
             />
             Solve timer
           </label>
-          {settings.timer && (
+        )}
+          {canWrite && settings.timer && (
             <label className="flex min-h-9 items-center gap-2">
               <input
                 type="checkbox"
@@ -61,18 +77,31 @@ export default function TrainPage() {
               Show time while solving
             </label>
           )}
-        </div>
-      )}
-      <Session key={poolKey} cases={cases} settings={settings} canWrite={canWrite} />
+      </div>
+      <Session
+        key={poolKey}
+        cases={cases}
+        solves={solves}
+        settings={settings}
+        canWrite={canWrite}
+      />
       {!(settings.timer && canWrite) && <Pace settings={settings} onChange={saveTrainer} />}
       <Settings settings={settings} onChange={saveTrainer} />
     </main>
   );
 }
 
-type Round = { bag: string[]; index: number; random: number; preAuf: Auf; step: number };
-const newRound = (bag: string[], step: number): Round => ({
+type Round = {
+  bag: string[];
+  index: number;
+  random: number;
+  preAuf: Auf;
+  step: number;
+  why: string; // smart practice only
+};
+const newRound = (bag: string[], step: number, why = ""): Round => ({
   bag,
+  why,
   index: 0,
   random: Math.random(),
   preAuf: randomAuf(),
@@ -81,10 +110,12 @@ const newRound = (bag: string[], step: number): Round => ({
 
 function Session({
   cases,
+  solves,
   settings,
   canWrite,
 }: {
   cases: Case[];
+  solves: TimedSolve[];
   settings: TrainerSettings;
   canWrite: boolean;
 }) {
@@ -92,7 +123,22 @@ function Session({
     () => cases.filter((c) => inPool(c, settings)).map((c) => c.id),
     [cases, settings],
   );
-  const [round, setRound] = useState<Round>(() => newRound(shuffleBag(poolIds), 0));
+  // Null when every case is equal. Recent enough: refreshed whenever a solve or status changes.
+  const [openedAt] = useState(() => Date.now());
+  const weights = useMemo(
+    () => (settings.smart ? needs(cases, solves, openedAt) : null),
+    [settings.smart, cases, solves, openedAt],
+  );
+  // Smart practice draws one case at a time, so each solve can change what comes next.
+  const makeRound = useCallback(
+    (step: number, avoid?: string) => {
+      if (!weights) return newRound(shuffleBag(poolIds, avoid), step);
+      const id = pickCase(poolIds, weights, avoid);
+      return newRound(id ? [id] : [], step, id && weights.get(id)?.reason);
+    },
+    [poolIds, weights],
+  );
+  const [round, setRound] = useState<Round>(() => makeRound(0));
   const [revealedStep, setRevealedStep] = useState(-1);
   const [paused, setPaused] = useState(false);
 
@@ -102,9 +148,9 @@ function Session({
     setRound((r) => {
       if (r.index + 1 < r.bag.length)
         return { ...r, index: r.index + 1, random: Math.random(), preAuf: randomAuf(), step: r.step + 1 };
-      return newRound(shuffleBag(poolIds, r.bag[r.index]), r.step + 1);
+      return makeRound(r.step + 1, r.bag[r.index]);
     });
-  }, [poolIds]);
+  }, [makeRound]);
   const reveal = useCallback(
     () => setRevealedStep((s) => (s === round.step ? -1 : round.step)),
     [round.step],
@@ -157,7 +203,9 @@ function Session({
   return (
     <section className="flex flex-col gap-3">
       <p className="text-center text-sm text-muted" data-testid="progress">
-        {`${round.index + 1} / ${round.bag.length} in this round`}
+        {weights
+          ? `Case ${round.step + 1}, picked because: ${round.why}`
+          : `${round.index + 1} / ${round.bag.length} in this round`}
       </p>
       <div className="h-1.5">
         {auto && (
