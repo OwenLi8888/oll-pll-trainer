@@ -34,6 +34,7 @@ export function SolveTimer({
   enabled,
   stages = NO_STAGES,
   onSolve,
+  onActive,
 }: {
   last: Solve | undefined;
   /** Show the clock while it runs. The result shows either way. */
@@ -44,6 +45,8 @@ export function SolveTimer({
   stages?: string[];
   /** `splits` are the ms spent on each finished stage. */
   onSolve: (ms: number, dnf: boolean, splits: number[]) => void;
+  /** Told when a solve is about to start or running, and when it is over. */
+  onActive?: (active: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(0);
@@ -56,6 +59,11 @@ export function SolveTimer({
     enabledRef.current = enabled;
     stagesRef.current = stages;
   }, [onSolve, enabled, stages]);
+  const active = phase === "ready" || phase === "running";
+  useEffect(() => {
+    onActive?.(active);
+    return () => onActive?.(false);
+  }, [active, onActive]);
   const machine = useRef<{ press: (dnf?: boolean) => void; release: () => void; abort: () => void } | null>(null);
 
   useEffect(() => {

@@ -198,13 +198,19 @@ test("trainer filters, shortcuts, timer and saved settings", async ({ page }) =>
   await expect(auto).not.toBeChecked();
   await slider.fill("1");
   await expect(auto).toBeChecked(); // moving the slider turns it on
+  await page.waitForTimeout(1500);
+  await expect(progress).toHaveText("1 / 21 in this round"); // waits for the sprint
+  await page.getByRole("button", { name: "Start sprint" }).click();
   await expect(progress).toHaveText("3 / 21 in this round", { timeout: 6000 });
+  await page.keyboard.press("Escape");
   await page.getByLabel("Cases per 60 seconds").fill("20");
   await expect(page.getByText("Speed: 3 s per case")).toBeVisible();
+  await page.keyboard.press("s");
   await page.keyboard.press("p");
   const frozen = await progress.textContent();
   await page.waitForTimeout(3500);
   expect(await progress.textContent()).toBe(frozen);
+  await page.keyboard.press("s");
   const wait = synced(page);
   await slider.fill("2.5");
   await expect(page.getByText("Speed: 2.5 s per case")).toBeVisible();
@@ -327,6 +333,80 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   await expect(page.getByTestId("total-Solves")).toHaveText("5");
   await page.locator("tbody a").first().click();
   await expect(page.getByTestId("log")).toContainText(/1 solves, best \d/);
+});
+
+test("trainer fits a laptop window, and a sprint hides everything else", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  await expect(page.getByTestId("stage")).toBeVisible();
+  const left = page.getByTestId("left-panel");
+  const right = page.getByTestId("right-panel");
+  const nav = page.locator("header");
+  const fits = async (what: string) => {
+    for (const [width, height] of [[1280, 580], [1366, 620], [1440, 709], [1536, 730], [1920, 950]]) {
+      await page.setViewportSize({ width, height });
+      const problems = await page.evaluate(() => {
+        const out: string[] = [];
+        const root = document.documentElement;
+        if (root.scrollHeight > root.clientHeight) out.push(`page ${root.scrollHeight}`);
+        if (root.scrollWidth > root.clientWidth) out.push(`wide ${root.scrollWidth}`);
+        // Nothing may be cut off either.
+        for (const el of document.querySelectorAll("main button, main input, main label, main dl, main p")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.bottom > root.clientHeight + 1 || r.right > root.clientWidth + 1))
+            out.push(`${el.tagName} ${el.textContent?.slice(0, 30)} ${Math.round(r.bottom)}`);
+        }
+        const cube = document.querySelector("[data-testid=stage]")!.getBoundingClientRect();
+        if (cube.height < 150) out.push(`cube ${Math.round(cube.height)}`);
+        return out;
+      });
+      expect(problems, `${what} at ${width}x${height}`).toEqual([]);
+    }
+  };
+  await page.getByLabel("Always show alg").check();
+  await fits("flashing");
+  const slider = (await page.getByLabel("Cases per 60 seconds").boundingBox())!;
+  expect(slider.height).toBeGreaterThan(slider.width * 2); // upright
+  await page.getByLabel("Solve timer").check();
+  await fits("timer");
+
+  // A running solve blanks the rest without moving anything.
+  const timer = page.getByTestId("timer");
+  const before = await timer.boundingBox();
+  for (const part of [left, right, nav]) await expect(part).toBeVisible();
+  await page.keyboard.down("Space");
+  await expect(timer).toHaveAttribute("data-phase", "ready");
+  await page.keyboard.up("Space");
+  for (const part of [left, right, nav]) await expect(part).toBeHidden();
+  expect(await timer.boundingBox()).toEqual(before);
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Enter");
+  for (const part of [left, right, nav]) await expect(part).toBeVisible();
+  await expect(page.getByTestId("last-solve")).toBeVisible();
+  await fits("timer with a time");
+
+  // A sprint keeps them hidden between solves too.
+  await page.getByRole("button", { name: "Start sprint" }).click();
+  for (const part of [left, right, nav]) await expect(part).toBeHidden();
+  await fits("sprint");
+  for (let i = 0; i < 2; i++) {
+    await expect(timer).toHaveAttribute("data-phase", "idle");
+    await page.keyboard.down("Space");
+    await expect(timer).toHaveAttribute("data-phase", "ready");
+    await page.keyboard.up("Space");
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Enter");
+    for (const part of [left, right, nav]) await expect(part).toBeHidden();
+  }
+  await expect(timer).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.press("Escape");
+  for (const part of [left, right, nav]) await expect(part).toBeVisible();
+
+  // Leaving mid sprint brings the navigation back.
+  await page.keyboard.press("s");
+  await expect(nav).toBeHidden();
+  await page.goBack();
+  await expect(nav).toBeVisible();
 });
 
 test("smart practice picks without repeats and says why", async ({ page }) => {

@@ -32,6 +32,19 @@
   --color-accent: var(--accent);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+html {
+  --nav-h: 57px;
+}
+/* Set by the trainer: a sprint takes the whole window, a running solve only blanks the rest. */
+html[data-sprint] {
+  --nav-h: 0px;
+}
+html[data-sprint] header {
+  display: none;
+}
+html[data-solving] header {
+  visibility: hidden;
+}
 body {
   background: var(--bg);
   color: var(--ink);
@@ -48,6 +61,10 @@ body {
   }
   .panel {
     @apply rounded-xl border border-line bg-panel p-4;
+  }
+  .range-vertical {
+    writing-mode: vertical-lr;
+    direction: rtl; /* largest at the top */
   }
   .alg {
     @apply font-mono text-sm break-words;

@@ -19,24 +19,10 @@ import type { TrainerSettings } from "@/lib/trainer";
 
 const NO_STAGES: string[] = [];
 
-/** The timer with the current session's figures for one kind of solve. */
-export function TimerPanel({
-  mode,
-  caseId,
-  scramble,
-  settings,
-  enabled = true,
-  onDone,
-}: {
-  mode: Mode;
-  caseId: string;
-  scramble?: string;
-  settings: TrainerSettings;
-  /** False while there is nothing to solve yet. */
-  enabled?: boolean;
-  onDone: () => void;
-}) {
-  const { sessions, solves, cases } = useStore();
+type Shared = { mode: Mode; settings: TrainerSettings };
+
+function useTimerSession({ mode, settings }: Shared) {
+  const { sessions, solves } = useStore();
   const sessionId = sessions.some((s) => s.id === settings.sessionId)
     ? settings.sessionId
     : DEFAULT_SESSION;
@@ -44,9 +30,57 @@ export function TimerPanel({
     () => solves.filter((s) => s.sessionId === sessionId && solveMode(s) === mode),
     [solves, sessionId, mode],
   );
+  return { sessionId, inSession, last: inSession.at(-1) };
+}
+
+type BoxProps = Shared & {
+  caseId: string;
+  scramble?: string;
+  /** False while there is nothing to solve yet. */
+  enabled?: boolean;
+  onDone: () => void;
+  onActive?: (active: boolean) => void;
+};
+
+/** The timer itself, recording into the current session. */
+export function TimerBox({
+  mode,
+  settings,
+  caseId,
+  scramble,
+  enabled = true,
+  onDone,
+  onActive,
+}: BoxProps) {
+  const { sessionId, last } = useTimerSession({ mode, settings });
+  return (
+    <SolveTimer
+      last={last}
+      showTime={settings.showTime}
+      enabled={enabled}
+      stages={settings.trackStages ? MODES[mode].stages : NO_STAGES}
+      onActive={onActive}
+      onSolve={(ms, dnf, splits) => {
+        addSolve({
+          caseId,
+          sessionId,
+          ms,
+          ...(mode === "drill" ? {} : { mode }),
+          ...(scramble ? { scramble } : {}),
+          ...(splits.length ? { splits } : {}),
+          ...(dnf ? { penalty: "DNF" as const } : {}),
+        });
+        onDone();
+      }}
+    />
+  );
+}
+
+/** The last solve, the session's figures and the session picker. */
+export function SessionFigures({ mode, settings }: Shared) {
+  const { cases } = useStore();
+  const { sessionId, inSession, last } = useTimerSession({ mode, settings });
   const stats = useMemo(() => summarize(inSession.map(resultOf)), [inSession]);
-  const last = inSession.at(-1);
-  const stages = settings.trackStages ? MODES[mode].stages : NO_STAGES;
   const lastCase = last && cases.find((c) => c.id === last.caseId);
   const figures: [string, string][] = [
     ["Solves", String(stats.count)],
@@ -58,24 +92,6 @@ export function TimerPanel({
   ];
   return (
     <div className="flex flex-col gap-2">
-      <SolveTimer
-        last={last}
-        showTime={settings.showTime}
-        enabled={enabled}
-        stages={stages}
-        onSolve={(ms, dnf, splits) => {
-          addSolve({
-            caseId,
-            sessionId,
-            ms,
-            ...(mode === "drill" ? {} : { mode }),
-            ...(scramble ? { scramble } : {}),
-            ...(splits.length ? { splits } : {}),
-            ...(dnf ? { penalty: "DNF" as const } : {}),
-          });
-          onDone();
-        }}
-      />
       {last && (
         <p
           className="flex flex-wrap items-center justify-center gap-2 text-sm"
@@ -107,6 +123,16 @@ export function TimerPanel({
           All times
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Both together, for the Timer page. */
+export function TimerPanel(props: BoxProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <TimerBox {...props} />
+      <SessionFigures mode={props.mode} settings={props.settings} />
     </div>
   );
 }
