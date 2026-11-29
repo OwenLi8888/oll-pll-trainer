@@ -636,9 +636,19 @@ test("timer page: big time, scramble on top, session on the left", async ({ page
   await timeScramble(page);
   for (const id of ["left-panel", "scramble-bar"]) await expect(page.getByTestId(id)).toBeHidden();
   await expect(page.locator("header")).toBeHidden();
+  for (const [width, height] of [[1920, 950], [1280, 580]]) {
+    await page.setViewportSize({ width, height });
+    const clock = (await page.getByTestId("timer").boundingBox())!;
+    expect(clock).toEqual({ x: 0, y: 0, width, height });
+    const digits = (await text.boundingBox())!;
+    expect(Math.abs(digits.x + digits.width / 2 - width / 2)).toBeLessThan(2);
+    // The hint sits under the digits, so the pair is centered rather than the digits alone.
+    expect(Math.abs(digits.y + digits.height / 2 - height / 2)).toBeLessThan(40);
+  }
   await page.waitForTimeout(150);
   await page.keyboard.press("Space");
   await expect(page.getByTestId("left-panel")).toBeVisible();
+  expect((await page.getByTestId("timer").boundingBox())!.x).toBeGreaterThan(200); // back in place
   await expect(list.locator("tbody tr")).toHaveCount(38);
   await expect(page.getByTestId("change")).toContainText("(-12:");
 

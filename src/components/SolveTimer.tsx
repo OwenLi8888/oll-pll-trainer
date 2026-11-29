@@ -193,7 +193,11 @@ export function SolveTimer({
         data-testid="timer"
         data-phase={phase}
         className={`flex w-full cursor-pointer touch-none flex-col items-center justify-center select-none ${
-          large ? "@container min-h-48 grow" : "panel min-h-24"
+          !large
+            ? "panel min-h-24"
+            : active
+              ? "@container fixed inset-0 z-10 bg-bg" // alone, in the middle of the screen
+              : "@container min-h-48 grow"
         } ${COLOR[phase]}`}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
