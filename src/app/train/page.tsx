@@ -7,7 +7,7 @@ import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SolveTimer } from "@/components/SolveTimer";
 import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
-import { algFrom, aufOf, type Auf } from "@/lib/cube";
+import { aufOf, type Auf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
 import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
@@ -168,6 +168,7 @@ function Session({
         onClick={auto || timing ? undefined : next}
         data-testid="stage"
         data-case={current.id}
+        data-auf={auf}
         className="relative mx-auto aspect-square w-full max-w-[min(100%,60dvh)]"
       >
         <CubeView
@@ -186,7 +187,7 @@ function Session({
           <>
             <p className="font-semibold">{current.displayName}</p>
             <p className="alg text-base" data-testid="alg">
-              {algFrom(activeAlg(current), auf)}
+              {activeAlg(current)}
             </p>
           </>
         )}
@@ -418,7 +419,7 @@ function Settings({
           <legend className="font-medium">Orientation</legend>
           {(
             [
-              ["best", "Best angle (your saved one, no extra U moves)"],
+              ["best", "Best angle (the one you saved)"],
               ["random", "Random"],
             ] as const
           ).map(([value, text]) => (

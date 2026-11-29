@@ -83,12 +83,11 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
 
 ## Using it
 
-- **Library:** click a cube to turn it clockwise; the angle is saved and the alg shows the U move that
-  undoes the turn. Click the rest of the box to switch status. Edit opens the case.
+- **Library:** click a cube to turn it clockwise; the angle is saved. Algs are always shown as written. Click the rest of the box to switch status. Edit opens the case.
 - **Case page:** save several algs and pick one to use. Picking another alg resets the saved angle,
   which belonged to the old one. It also lists the times recorded on the case.
 - **Trainer:** set the pace in seconds per case or cases per 60 seconds. Orientation is either your
-  saved angle with no extra U moves, or random from the turns you tick.
+  saved angle, or random from the turns you tick.
 
 ## Times
 

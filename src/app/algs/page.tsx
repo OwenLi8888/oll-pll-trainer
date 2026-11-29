@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CubeView } from "@/components/CubeView";
 import { nextStatus, STATUS_CARD, STATUS_LABEL } from "@/components/StatusChip";
-import { algFrom, aufOf } from "@/lib/cube";
+import { aufOf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { groupKey } from "@/lib/trainer";
@@ -150,7 +150,7 @@ export default function LibraryPage() {
                 <span className="font-semibold">{c.displayName}</span>
                 <span className="text-xs">{`${c.set} #${c.number}`}</span>
               </span>
-              <span className="alg">{algFrom(activeAlg(c), aufOf(c.turns))}</span>
+              <span className="alg">{activeAlg(c)}</span>
             </button>
             <Link
               href={`/algs/${c.id}`}

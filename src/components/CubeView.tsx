@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
-import { cleanAlg, setupMoves, UNDO_AUF, type Auf } from "@/lib/cube";
+import { AUFS, cleanAlg, setupMoves, type Auf } from "@/lib/cube";
 import type { CaseSet } from "@/lib/types";
 
 /*
@@ -33,7 +33,7 @@ type Props = {
   auf?: Auf;
   /** Turn before the case is set up; changes which colors land where. */
   preAuf?: Auf;
-  /** Load the alg so it can be played. */
+  /** Load the alg so it can be played. Turns the camera, not the case, so the alg plays as written. */
   playable?: boolean;
   onPlayer?: (player: TwistyPlayer | null) => void;
   className?: string;
@@ -75,19 +75,20 @@ export function CubeView({
       try {
         const [{ TwistyPlayer }, setup] = await Promise.all([
           import("cubing/twisty"),
-          setupMoves(alg, auf),
+          setupMoves(alg, playable ? "" : auf),
         ]);
         if (cancelled || !host.current) return;
         player = new TwistyPlayer({
           puzzle: "3x3x3",
           visualization: view === "3D" ? "3D" : "experimental-2D-LL",
           experimentalSetupAlg: ["z2", preAuf, setup].filter(Boolean).join(" "),
-          alg: playable ? [UNDO_AUF[auf], cleanAlg(alg)].filter(Boolean).join(" ") : "",
+          alg: playable ? cleanAlg(alg) : "",
           background: "none",
           controlPanel: "none",
           hintFacelets: "none",
           cameraLatitude: 32,
-          cameraLongitude: 28,
+          // Seen from the right, the case looks turned clockwise.
+          cameraLongitude: playable ? ((28 + 90 * AUFS.indexOf(auf) + 180) % 360) - 180 : 28,
           ...(set === "OLL" ? { experimentalStickeringMaskOrbits: OLL_MASK as never } : {}),
         });
         player.style.width = "100%";

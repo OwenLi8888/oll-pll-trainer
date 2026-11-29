@@ -136,7 +136,7 @@ test("clicking a cube rotates it and the angle is kept everywhere", async ({ pag
   const wait = synced(page);
   await cube.click();
   await expect(cube).toHaveAttribute("data-turns", "3");
-  await expect(card).toContainText("(U) R U2 R'");
+  await expect(card.getByText(/^R U2 R'/)).toBeVisible(); // the alg stays as written
   await expect(page).toHaveURL(/\/algs$/);
   await wait;
   await page.waitForTimeout(1500);
@@ -144,9 +144,12 @@ test("clicking a cube rotates it and the angle is kept everywhere", async ({ pag
   await login(other);
   await expect(other.getByTestId("OLL-21").getByRole("button", { name: /Rotate/ })).toHaveAttribute("data-turns", "3");
   await other.goto(`${PRIVATE}/algs/OLL-21`);
-  await expect(other.getByTestId("angle-alg")).toHaveText(/^\(U\) R U2/);
-  await other.getByRole("button", { name: "U", exact: true }).click();
-  await expect(other.getByTestId("angle-alg")).toHaveText(/^R U2/);
+  const shown = other.getByTestId("angle-alg");
+  await expect(shown).toHaveAttribute("data-turns", "3");
+  await expect(shown).toHaveText(/^R U2/);
+  await other.getByRole("button", { name: "Clockwise", exact: true }).click();
+  await expect(shown).toHaveAttribute("data-turns", "0");
+  await expect(shown).toHaveText(/^R U2/);
 });
 
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
@@ -351,25 +354,27 @@ test("import preview and backup round trip", async ({ page }) => {
   await expect(page.getByTestId("PLL-T")).toContainText("Tee");
 });
 
-test("trainer orientation, with no extra U moves at the best angle", async ({ page }) => {
+test("trainer orientation turns the cube and leaves the alg alone", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/train`);
   await page.getByLabel("Always show alg").check();
   const alg = page.getByTestId("alg");
-  const prefixes = async () => {
+  const stage = page.getByTestId("stage");
+  const aufs = async () => {
     const seen = new Set<string>();
     for (let i = 0; i < 12; i++) {
-      seen.add((await alg.textContent())!.match(/^\((U'|U2|U)\) /)?.[1] ?? "");
+      seen.add((await stage.getAttribute("data-auf"))!);
+      await expect(alg).not.toHaveText(/^\(U/);
       await page.keyboard.press("Space");
     }
     return [...seen];
   };
   await page.getByLabel(/^Best angle/).check();
-  expect(await prefixes()).toEqual([""]);
+  expect(await aufs()).toEqual([""]);
   await page.getByLabel("Random", { exact: true }).check();
   for (const name of ["Not turned", "Counterclockwise", "Flipped (180)"])
     await page.getByLabel(name, { exact: true }).uncheck();
-  expect(await prefixes()).toEqual(["U'"]); // turned clockwise, so U' undoes it
+  expect(await aufs()).toEqual(["U"]);
   await page.getByLabel("Clockwise", { exact: true }).click();
   await expect(page.getByLabel("Clockwise", { exact: true })).toBeChecked(); // one has to stay
 });
@@ -382,7 +387,7 @@ test("every case draws, and 3D plays", async ({ page }) => {
   await expect(page.locator("twisty-player")).toHaveCount(78, { timeout: 20000 });
   await expect(page.getByText("Cannot draw")).toHaveCount(0);
   await page.goto(`${PRIVATE}/algs/PLL-Aa`);
-  for (const b of ["U", "U'", "U2", "Play", "Reset view"])
+  for (const b of ["Clockwise", "Counterclockwise", "Flip", "Play", "Reset view"])
     await page.getByRole("button", { name: b, exact: true }).click();
   await expect(page.locator("twisty-player")).toHaveCount(1);
   expect(errors).toEqual([]);

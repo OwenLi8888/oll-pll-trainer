@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
 import { CubeView } from "@/components/CubeView";
 import { StatusChip, StatusPicker } from "@/components/StatusChip";
-import { algFrom, aufOf, checkSameCase } from "@/lib/cube";
+import { aufOf, checkSameCase } from "@/lib/cube";
 import { SolveActions } from "@/components/SolveActions";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
@@ -50,7 +50,7 @@ export function CaseDetail({ id }: { id: string }) {
             ready && sync !== "loading" && <Editor c={c} />
           ) : (
             <section className="panel flex flex-col gap-2">
-              <p className="alg">{algFrom(activeAlg(c), aufOf(c.turns))}</p>
+              <p className="alg">{activeAlg(c)}</p>
               <span>
                 <StatusChip status={c.status} name={c.displayName} />
               </span>
@@ -101,13 +101,13 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
           Play
         </button>
         <button className="btn" onClick={() => turn(1)}>
-          U
+          Clockwise
         </button>
         <button className="btn" onClick={() => turn(3)}>
-          U&apos;
+          Counterclockwise
         </button>
         <button className="btn" onClick={() => turn(2)}>
-          U2
+          Flip
         </button>
         <button
           className="btn"
@@ -119,11 +119,11 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
           Reset view
         </button>
       </div>
-      <p className="alg" data-testid="angle-alg">
-        {algFrom(activeAlg(c), auf)}
+      <p className="alg" data-testid="angle-alg" data-turns={turns}>
+        {activeAlg(c)}
       </p>
       <p className="text-xs text-muted">
-        {`Drag the cube to orbit. U, U' and U2 turn the case${canWrite ? " and save the angle" : ""}.`}
+        {`Drag the cube to orbit. The buttons turn it${canWrite ? " and save the angle" : ""}.`}
       </p>
     </section>
   );
