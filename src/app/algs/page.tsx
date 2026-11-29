@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CubeView } from "@/components/CubeView";
 import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { algFrom, aufOf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { groupKey } from "@/lib/trainer";
@@ -117,19 +118,28 @@ export default function LibraryPage() {
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {shown.map((c) => (
           <li key={c.id} data-testid={c.id} className="panel flex flex-col gap-2 p-3">
-            <Link href={`/algs/${c.id}`} prefetch={false} className="flex flex-col gap-2">
+            <button
+              className="mx-auto w-full max-w-40 cursor-pointer disabled:cursor-default"
+              disabled={!canWrite}
+              aria-label={`Rotate ${c.displayName} clockwise`}
+              data-turns={c.turns}
+              onClick={() => editCases([c.id], { turns: (c.turns + 1) % 4 })}
+            >
               <CubeView
                 set={c.set}
                 alg={activeAlg(c)}
                 view="2D"
-                className="mx-auto aspect-square w-full max-w-40"
+                auf={aufOf(c.turns)}
+                className="aspect-square w-full"
                 label={`${c.displayName} picture`}
               />
+            </button>
+            <Link href={`/algs/${c.id}`} prefetch={false} className="flex flex-col gap-2">
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold">{c.displayName}</span>
                 <span className="text-xs text-muted">{`${c.set} #${c.number}`}</span>
               </span>
-              <span className="alg">{activeAlg(c)}</span>
+              <span className="alg">{algFrom(activeAlg(c), aufOf(c.turns))}</span>
             </Link>
             <span className="mt-auto pt-1">
               <StatusChip

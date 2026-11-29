@@ -38,6 +38,7 @@ export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
     myAlg: edit?.myAlg ?? null,
     status: edit?.status ?? "white",
     notes: edit?.notes ?? "",
+    turns: edit?.turns ?? 0,
     updatedAt: edit?.updatedAt ?? EPOCH,
   };
 }
@@ -120,6 +121,7 @@ export function parseState(input: unknown): AppState {
     if (typeof raw.myAlg === "string") edit.myAlg = raw.myAlg.slice(0, 500);
     if (STATUSES.includes(raw.status as Status)) edit.status = raw.status as Status;
     if (typeof raw.notes === "string") edit.notes = raw.notes.slice(0, 5000);
+    if (typeof raw.turns === "number" && [0, 1, 2, 3].includes(raw.turns)) edit.turns = raw.turns;
     state.cases[id] = edit;
   }
   // Both are absent in data saved before times existed.

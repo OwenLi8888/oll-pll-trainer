@@ -7,7 +7,7 @@ import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SolveTimer } from "@/components/SolveTimer";
 import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
-import { AUFS, type Auf } from "@/lib/cube";
+import { algFrom, aufOf, type Auf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
 import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
@@ -25,7 +25,7 @@ const GROUPS = [...new Set(SEED.map(groupKey))];
 const SETS: CaseSet[] = ["OLL", "PLL"];
 const toggle = <T,>(list: T[], item: T) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
-const randomAuf = (): Auf => AUFS[Math.floor(Math.random() * 4)];
+const randomTurn = () => Math.floor(Math.random() * 4);
 
 export default function TrainPage() {
   const { cases, trainerSettings: settings, canWrite, sync } = useStore();
@@ -52,12 +52,12 @@ export default function TrainPage() {
   );
 }
 
-type Round = { bag: string[]; index: number; auf: Auf; preAuf: Auf; step: number };
+type Round = { bag: string[]; index: number; turn: number; preAuf: Auf; step: number };
 const newRound = (bag: string[], step: number): Round => ({
   bag,
   index: 0,
-  auf: randomAuf(),
-  preAuf: randomAuf(),
+  turn: randomTurn(),
+  preAuf: aufOf(randomTurn()),
   step,
 });
 
@@ -83,7 +83,7 @@ function Session({
   const next = useCallback(() => {
     setRound((r) => {
       if (r.index + 1 < r.bag.length)
-        return { ...r, index: r.index + 1, auf: randomAuf(), preAuf: randomAuf(), step: r.step + 1 };
+        return { ...r, index: r.index + 1, turn: randomTurn(), preAuf: aufOf(randomTurn()), step: r.step + 1 };
       return newRound(shuffleBag(poolIds, r.bag[r.index]), r.step + 1);
     });
   }, [poolIds]);
@@ -134,6 +134,8 @@ function Session({
     );
 
   const showAlg = settings.showAlg || revealedStep === round.step;
+  // The saved angle, plus a random turn when that is on.
+  const auf = aufOf(current.turns + (settings.randomAuf ? round.turn : 0));
   const auto = settings.mode === "auto" && !timing;
   return (
     <section className="flex flex-col gap-3">
@@ -155,7 +157,7 @@ function Session({
           set={current.set}
           alg={activeAlg(current)}
           view={settings.view}
-          auf={settings.randomAuf ? round.auf : ""}
+          auf={auf}
           preAuf={settings.randomAuf ? round.preAuf : ""}
           className="h-full w-full"
           label="Case to solve"
@@ -167,7 +169,7 @@ function Session({
           <>
             <p className="font-semibold">{current.displayName}</p>
             <p className="alg text-base" data-testid="alg">
-              {activeAlg(current)}
+              {algFrom(activeAlg(current), auf)}
             </p>
           </>
         )}

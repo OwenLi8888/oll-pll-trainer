@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
 import { CubeView } from "@/components/CubeView";
 import { StatusChip, StatusPicker } from "@/components/StatusChip";
-import { AUFS, checkSameCase, type Auf } from "@/lib/cube";
+import { algFrom, aufOf, checkSameCase } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import type { Case } from "@/lib/types";
@@ -41,14 +41,14 @@ export function CaseDetail({ id }: { id: string }) {
         {`${c.set} #${c.number}, ${c.group}, JPerm name: ${c.jpermName}`}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
-        <Viewer key={activeAlg(c)} c={c} />
+        <Viewer key={activeAlg(c)} c={c} canWrite={canWrite} />
         <div className="flex flex-col gap-4">
           {canWrite ? (
             // Wait for the first sync so the fields do not start from stale values.
             ready && sync !== "loading" && <Editor c={c} />
           ) : (
             <section className="panel flex flex-col gap-2">
-              <p className="alg">{activeAlg(c)}</p>
+              <p className="alg">{algFrom(activeAlg(c), aufOf(c.turns))}</p>
               <span>
                 <StatusChip status={c.status} name={c.displayName} />
               </span>
@@ -70,15 +70,17 @@ export function CaseDetail({ id }: { id: string }) {
   );
 }
 
-function Viewer({ c }: { c: Case }) {
-  const [turns, setTurns] = useState(0);
+function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
+  const [tried, setTried] = useState(0); // only used when the angle cannot be saved
+  const turns = canWrite ? c.turns : tried;
   const [viewKey, setViewKey] = useState(0);
   const player = useRef<TwistyPlayer | null>(null);
   const onPlayer = useCallback((p: TwistyPlayer | null) => {
     player.current = p;
   }, []);
-  const auf: Auf = AUFS[turns];
-  const turn = (by: number) => setTurns((t) => (t + by) % 4);
+  const auf = aufOf(turns);
+  const setTurns = (t: number) => (canWrite ? editCases([c.id], { turns: t }) : setTried(t));
+  const turn = (by: number) => setTurns((turns + by) % 4);
 
   return (
     <section className="panel flex flex-col gap-3">
@@ -115,14 +117,19 @@ function Viewer({ c }: { c: Case }) {
         <button
           className="btn"
           onClick={() => {
-            setTurns(0);
+            if (turns) setTurns(0);
             setViewKey((k) => k + 1);
           }}
         >
           Reset view
         </button>
       </div>
-      <p className="text-xs text-muted">Drag the cube to orbit.</p>
+      <p className="alg" data-testid="angle-alg">
+        {algFrom(activeAlg(c), auf)}
+      </p>
+      <p className="text-xs text-muted">
+        {`Drag the cube to orbit. U, U' and U2 turn the case${canWrite ? " and save the angle" : ""}.`}
+      </p>
     </section>
   );
 }

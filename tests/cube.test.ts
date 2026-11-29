@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed.json";
-import { checkSameCase, cleanAlg, lastLayerProblem, netRotation, parseAlg, setupMoves } from "@/lib/cube";
+import { AUFS, algFrom, aufOf, checkSameCase, cleanAlg, getKPuzzle, llOriented, solvedUpToAuf, lastLayerProblem, netRotation, parseAlg, setupMoves } from "@/lib/cube";
 import type { SeedCase } from "@/lib/types";
 
 const T = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -25,6 +25,23 @@ describe("rotations", () => {
   });
   it("adds AUF to the setup", async () => {
     expect((await setupMoves(T, "U2")).endsWith("U2")).toBe(true);
+  });
+});
+
+describe("saved angle", () => {
+  it("counts clockwise and wraps", () => {
+    expect([0, 1, 2, 3, 4, -1].map(aufOf)).toEqual(["", "U", "U2", "U'", "", "U'"]);
+  });
+  it("shows an alg that solves the case as drawn, for every angle", async () => {
+    const solved = (await getKPuzzle()).defaultPattern();
+    const oll = byId("OLL-21").jpermAlg;
+    for (const auf of AUFS) {
+      const pll = solved.applyAlg(await setupMoves(T, auf)).applyAlg(await parseAlg(algFrom(T, auf)));
+      expect(solvedUpToAuf(pll)).toBe(true);
+      const start = solved.applyAlg(await setupMoves(oll, auf));
+      expect(llOriented(start)).toBe(false);
+      expect(llOriented(start.applyAlg(await parseAlg(algFrom(oll, auf))))).toBe(true);
+    }
   });
 });
 

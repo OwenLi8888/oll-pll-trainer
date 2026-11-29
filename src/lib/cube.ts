@@ -12,6 +12,13 @@ import type { CaseSet } from "./types";
 export const AUFS = ["", "U", "U2", "U'"] as const;
 export type Auf = (typeof AUFS)[number];
 
+/** The turn made by a number of clockwise quarter turns. */
+export const aufOf = (turns: number): Auf => AUFS[((turns % 4) + 4) % 4];
+export const UNDO_AUF: Record<Auf, Auf> = { "": "", U: "U'", U2: "U2", "U'": "U" };
+
+/** The alg for a case shown turned: first undo the turn, then do the alg. */
+export const algFrom = (alg: string, auf: Auf) => (auf ? `(${UNDO_AUF[auf]}) ${alg}` : alg);
+
 const ROTATIONS = ["", "x", "x2", "x'", "z", "z'"].flatMap((tip) =>
   ["", "y", "y2", "y'"].map((spin) => `${tip} ${spin}`.trim()),
 );

@@ -20,6 +20,8 @@ export type CaseEdit = {
   myAlg?: string | null;
   status?: Status;
   notes?: string;
+  /** Quarter turns clockwise from the angle the active alg starts at. */
+  turns?: number;
   updatedAt: string;
 };
 
@@ -29,5 +31,6 @@ export type Case = SeedCase & {
   myAlg: string | null;
   status: Status;
   notes: string;
+  turns: number;
   updatedAt: string;
 };

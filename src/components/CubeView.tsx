@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
-import { cleanAlg, setupMoves, type Auf } from "@/lib/cube";
+import { cleanAlg, setupMoves, UNDO_AUF, type Auf } from "@/lib/cube";
 import type { CaseSet } from "@/lib/types";
 
 /*
@@ -24,8 +24,6 @@ const OLL_MASK = {
     CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: facelets(4, "regular", "regular") })) },
   },
 };
-
-const UNDO: Record<Auf, string> = { "": "", U: "U'", U2: "U2", "U'": "U" };
 
 type Props = {
   set: CaseSet;
@@ -84,7 +82,7 @@ export function CubeView({
           puzzle: "3x3x3",
           visualization: view === "3D" ? "3D" : "experimental-2D-LL",
           experimentalSetupAlg: ["z2", preAuf, setup].filter(Boolean).join(" "),
-          alg: playable ? [UNDO[auf], cleanAlg(alg)].filter(Boolean).join(" ") : "",
+          alg: playable ? [UNDO_AUF[auf], cleanAlg(alg)].filter(Boolean).join(" ") : "",
           background: "none",
           controlPanel: "none",
           hintFacelets: "none",

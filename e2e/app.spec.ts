@@ -81,7 +81,7 @@ test("login cookie, rate limit and logout", async ({ page, request }) => {
 test("edits survive refresh and reach a second device", async ({ page, browser }) => {
   await login(page);
   const wait = synced(page);
-  const chip = page.getByTestId("PLL-T").getByRole("button");
+  const chip = page.getByTestId("PLL-T").getByRole("button", { name: /Change status/ });
   await chip.click();
   await chip.click();
   await expect(page.getByTestId("count-PLL")).toHaveText("PLL: 1 green, 0 yellow, 20 white");
@@ -104,6 +104,29 @@ test("edits survive refresh and reach a second device", async ({ page, browser }
   await login(other);
   await expect(other.getByTestId("PLL-T")).toContainText("Learned");
   await expect(other.getByTestId("PLL-T")).toContainText("U R U R'");
+});
+
+test("clicking a cube rotates it and the angle is kept everywhere", async ({ page, browser }) => {
+  await login(page);
+  const card = page.getByTestId("OLL-21");
+  const cube = card.getByRole("button", { name: /Rotate/ });
+  await expect(card).toContainText("R U2 R'");
+  await cube.click();
+  await cube.click();
+  const wait = synced(page);
+  await cube.click();
+  await expect(cube).toHaveAttribute("data-turns", "3");
+  await expect(card).toContainText("(U) R U2 R'");
+  await expect(page).toHaveURL(/\/algs$/);
+  await wait;
+  await page.waitForTimeout(1500);
+  const other = await browser.newPage();
+  await login(other);
+  await expect(other.getByTestId("OLL-21").getByRole("button", { name: /Rotate/ })).toHaveAttribute("data-turns", "3");
+  await other.goto(`${PRIVATE}/algs/OLL-21`);
+  await expect(other.getByTestId("angle-alg")).toHaveText(/^\(U\) R U2/);
+  await other.getByRole("button", { name: "U", exact: true }).click();
+  await expect(other.getByTestId("angle-alg")).toHaveText(/^R U2/);
 });
 
 test("trainer filters, shortcuts, timer and saved settings", async ({ page }) => {
