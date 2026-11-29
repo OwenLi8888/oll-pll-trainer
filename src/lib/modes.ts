@@ -14,7 +14,7 @@ type ModeInfo = {
 };
 
 export const MODES: Record<Mode, ModeInfo> = {
-  drill: { name: "Trainer cases", stages: [], set: "any", how: "" },
+  drill: { name: "Trainer cases", stages: ["Recognition", "Execution"], set: "any", how: "" },
   "333": {
     name: "Full solve",
     stages: ["Cross", "F2L", "OLL", "PLL"],

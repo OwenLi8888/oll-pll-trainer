@@ -129,6 +129,8 @@ describe("saved times", () => {
     expect(read({ ...full, caseId: "PLL-T" }).caseId).toBe("");
     expect(read({ mode: "pll", caseId: "nope" })).toBeUndefined();
     expect(read({ mode: "pll", splits: [1] }).splits).toBeUndefined();
+    expect(read({ splits: [400, 900] }).splits).toEqual([400, 900]); // recognition and execution
+    expect(read({ splits: [1, 2, 3] }).splits).toBeUndefined();
     expect(read({ ...full, splits: [1, 2, 3, 4, 5] }).splits).toBeUndefined();
     expect(read({ ...full, scramble: "<b>" }).scramble).toBeUndefined();
     expect(read({ mode: "toString" })).toEqual(solve());

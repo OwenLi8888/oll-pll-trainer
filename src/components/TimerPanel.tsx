@@ -40,6 +40,7 @@ type BoxProps = Shared & {
   enabled?: boolean;
   onDone: () => void;
   onActive?: (active: boolean) => void;
+  onRunning?: (running: boolean) => void;
   /** Fills its space with big numbers. */
   large?: boolean;
 };
@@ -53,6 +54,7 @@ export function TimerBox({
   enabled = true,
   onDone,
   onActive,
+  onRunning,
   large = false,
 }: BoxProps) {
   const { sessionId, inSession, last } = useTimerSession({ mode, settings });
@@ -65,8 +67,13 @@ export function TimerBox({
       change={Number.isFinite(change) ? change : null}
       showTime={settings.showTime}
       enabled={enabled}
-      stages={settings.splitStages ? MODES[mode].stages : NO_STAGES}
+      stages={
+        (mode === "drill" ? settings.splitRecognition : settings.splitStages)
+          ? MODES[mode].stages
+          : NO_STAGES
+      }
       onActive={onActive}
+      onRunning={onRunning}
       onSolve={(ms, dnf, splits) => {
         addSolve({
           caseId,

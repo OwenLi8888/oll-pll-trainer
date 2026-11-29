@@ -95,6 +95,9 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
   for a week. Marking a case green asks first unless it came up three times without a step back. Each
   round of three or more cases ends with a short summary.
 
+Split recognition, with the solve timer, hides the case until you start. Press once when you know
+the alg and again when it is done; the Times page shows both per case.
+
 ## Timer
 
 The Timer page gives scrambles for a full solve, cross, cross + first pair, OLL and PLL. OLL and PLL

@@ -19,6 +19,7 @@ export type TrainerSettings = {
   showAlg: boolean;
   view: "3D" | "2D";
   timer: boolean; // time each solve instead of only flashing cases
+  splitRecognition: boolean; // hide the case until the start, then time spotting it and doing it
   showTime: boolean; // while solving; the result always shows
   sessionId: string; // where new times are recorded
   solveMode: TimerMode; // what the Timer page is timing
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   showAlg: false,
   view: "3D",
   timer: false,
+  splitRecognition: false,
   showTime: true,
   sessionId: DEFAULT_SESSION,
   solveMode: "333",
@@ -104,6 +106,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
     timer: bool(raw.timer, d.timer),
+    splitRecognition: bool(raw.splitRecognition, d.splitRecognition),
     showTime: bool(raw.showTime, d.showTime),
     sessionId:
       typeof raw.sessionId === "string" && validId(raw.sessionId) ? raw.sessionId : d.sessionId,

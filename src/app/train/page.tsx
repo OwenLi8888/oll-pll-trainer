@@ -159,6 +159,7 @@ function Session({
   const [round, setRound] = useState<Round>(() => makeRound(0));
   const [revealedStep, setRevealedStep] = useState(-1);
   const [paused, setPaused] = useState(false);
+  const [running, setRunning] = useState(false);
   const [marks, setMarks] = useState<Record<string, Status>>({}); // this round, last one per case
   const [summary, setSummary] = useState(false);
   const [askGreen, setAskGreen] = useState(-1); // the step where green needs a second look
@@ -278,7 +279,9 @@ function Session({
       </section>
     );
 
-  const showAlg = settings.showAlg || revealedStep === round.step;
+  // Seeing the case early would make its recognition time meaningless.
+  const covered = timing && settings.splitRecognition && !running;
+  const showAlg = !covered && (settings.showAlg || revealedStep === round.step);
   const auf = aufOf(current.turns + turnFor(settings, round.random));
   return (
     <section className="flex h-full flex-col" data-testid="trainer" data-sprint={sprint}>
@@ -303,6 +306,7 @@ function Session({
           data-testid="stage"
           data-case={current.id}
           data-auf={auf}
+          data-covered={covered}
           className="absolute inset-0 m-auto aspect-square h-full max-w-full"
         >
           <CubeView
@@ -311,9 +315,15 @@ function Session({
             view={settings.view}
             auf={auf}
             preAuf={settings.orientation === "random" ? round.preAuf : ""}
-            className="h-full w-full"
+            className={`h-full w-full ${covered ? "invisible" : ""}`}
             label="Case to solve"
           />
+          {covered && (
+            <div
+              aria-hidden
+              className="absolute inset-[14%] rounded-lg bg-muted-foreground/15"
+            />
+          )}
         </div>
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 p-4"
@@ -369,6 +379,7 @@ function Session({
             enabled={!idle}
             onDone={next}
             onActive={onSolving}
+            onRunning={setRunning}
           />
         </div>
       )}

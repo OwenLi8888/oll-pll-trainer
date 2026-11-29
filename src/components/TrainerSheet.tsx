@@ -66,15 +66,15 @@ export function TrainerSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-2xl!">
-        <SheetHeader>
+        <SheetHeader className="py-3">
           <SheetTitle>Trainer settings</SheetTitle>
           <SheetDescription data-testid="matching">
             {`${matching} ${matching === 1 ? "case matches" : "cases match"}`}
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid gap-x-8 gap-y-4 px-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
-          <div className="flex flex-col gap-4">
+        <div className="grid gap-x-8 gap-y-3 px-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="flex flex-col gap-3">
             {settings.only.length > 0 ? (
               <Section title="Cases">
                 <p className="text-muted-foreground" data-testid="only">
@@ -172,6 +172,10 @@ export function TrainerSheet({
               {canWrite && toggle("Solve timer", settings.timer, (timer) => set({ timer }))}
               {timing &&
                 toggle("Show time while solving", settings.showTime, (showTime) => set({ showTime }))}
+              {timing &&
+                toggle("Split recognition", settings.splitRecognition, (splitRecognition) =>
+                  set({ splitRecognition }),
+                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {settings.smart
@@ -219,7 +223,7 @@ export function TrainerSheet({
           )}
         </div>
 
-        <SheetFooter>
+        <SheetFooter className="py-3">
           <Button size="lg" disabled={matching === 0} onClick={onStart}>
             Start
           </Button>

@@ -34,7 +34,7 @@ type Tab = (typeof TABS)[number];
 
 // `c` is only used in modes where every solve has a case.
 type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
-type CaseRow = { c: Case; stats: Summary };
+type CaseRow = { c: Case; stats: Summary; stages: Result[] };
 type SessionRow = { id: string; name: string; stats: Summary };
 
 /** Columns shared by the "By case" and "By session" tables. */
@@ -123,14 +123,21 @@ export default function TimesPage() {
       [...groupSolves(shown, (s) => s.caseId)].map(([id, xs]) => ({
         c: byId.get(id)!,
         stats: summarize(xs),
+        stages: stageStats(
+          shown.filter((s) => s.caseId === id),
+          MODES[mode].stages,
+        ).map((s) => s.mean),
       })),
-    [shown, byId],
+    [shown, byId, mode],
   );
   const sessionRows = useMemo<SessionRow[]>(() => {
     const groups = groupSolves(matching, (s) => s.sessionId);
     return sessions.map((s) => ({ ...s, stats: summarize(groups.get(s.id) ?? []) }));
   }, [matching, sessions]);
 
+  // Only worth columns when something was timed in stages.
+  const staged = shown.some((s) => s.splits);
+  const stageNames = useMemo(() => (staged ? MODES[mode].stages : []), [staged, mode]);
   const columns = useMemo(() => {
     const caseLink = (c: Case) => (
       <Link href={`/algs/${c.id}`} prefetch={false} className="underline">
@@ -163,7 +170,7 @@ export default function TimesPage() {
       timeColumn("mo3", (r) => r.mo3),
       timeColumn("ao5", (r) => r.ao5),
       timeColumn("ao12", (r) => r.ao12),
-      ...MODES[mode].stages.map((name, i) =>
+      ...stageNames.map((name, i) =>
         timeColumn(name, (r) => r.solve.splits?.[i] ?? null),
       ),
       ...(ofCase
@@ -195,6 +202,11 @@ export default function TimesPage() {
       statusColumn<CaseRow>(),
       { name: "Solves", value: (r) => r.stats.count, cell: (r) => r.stats.count },
       ...summaryColumns<CaseRow>(),
+      ...stageNames.map((name, i) => ({
+        name,
+        value: (r: CaseRow) => r.stages[i],
+        cell: (r: CaseRow) => formatResult(r.stages[i]),
+      })),
       { name: "Alg", cell: (r) => <span className="alg">{activeAlg(r.c)}</span> },
     ];
     const sessionColumns: Column<SessionRow>[] = [
@@ -203,7 +215,7 @@ export default function TimesPage() {
       ...summaryColumns<SessionRow>(),
     ];
     return { solveColumns, caseColumns, sessionColumns };
-  }, [canWrite, mode, ofCase]);
+  }, [canWrite, mode, ofCase, stageNames]);
 
   if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
   return (

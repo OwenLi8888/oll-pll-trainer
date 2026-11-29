@@ -35,6 +35,7 @@ export function SolveTimer({
   stages = NO_STAGES,
   onSolve,
   onActive,
+  onRunning,
   large = false,
   change = null,
 }: {
@@ -49,6 +50,8 @@ export function SolveTimer({
   onSolve: (ms: number, dnf: boolean, splits: number[]) => void;
   /** Told when a solve is about to start or running, and when it is over. */
   onActive?: (active: boolean) => void;
+  /** Told when the clock itself starts and stops. */
+  onRunning?: (running: boolean) => void;
   /** Fills its space with big numbers. */
   large?: boolean;
   /** Difference from the solve before, in ms. Only shown when large. */
@@ -70,6 +73,11 @@ export function SolveTimer({
     onActive?.(active);
     return () => onActive?.(false);
   }, [active, onActive]);
+  const running = phase === "running";
+  useEffect(() => {
+    onRunning?.(running);
+    return () => onRunning?.(false);
+  }, [running, onRunning]);
   const machine = useRef<{ press: (dnf?: boolean) => void; release: () => void; abort: () => void } | null>(null);
 
   useEffect(() => {

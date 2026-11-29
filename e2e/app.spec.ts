@@ -704,6 +704,42 @@ test("honest green, round summary, review and blocked practice", async ({ page }
   await expect(progress).toHaveText("1 / 21");
 });
 
+test("recognition and execution are timed apart, with the case hidden before", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await inSettings(page, async (sheet) => {
+    await sheet.getByRole("switch", { name: "Solve timer" }).click();
+    await sheet.getByRole("switch", { name: "Split recognition" }).click();
+  });
+  const stage = page.getByTestId("stage");
+  const cube = stage.getByRole("img", { includeHidden: true });
+  const timer = page.getByTestId("timer");
+  for (let i = 0; i < 2; i++) {
+    await expect(stage).toHaveAttribute("data-covered", "true");
+    await expect(cube).toBeHidden();
+    await expect(timer).toHaveAttribute("data-phase", "idle");
+    await page.keyboard.down("Space");
+    await expect(timer).toHaveAttribute("data-phase", "ready");
+    await expect(cube).toBeHidden(); // not even while holding
+    await page.keyboard.up("Space");
+    await expect(cube).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.keyboard.press("Space");
+    await expect(page.getByTestId("stages").locator("[aria-current=step]")).toHaveText("Execution");
+    await page.waitForTimeout(200);
+    await page.keyboard.press("Space");
+  }
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByTestId("last-splits")).toHaveText(/^Recognition 0\.\d\d, Execution 0\.\d\d$/);
+  });
+  await page.goto(`${PRIVATE}/times`);
+  await expect(page.getByTestId("stage-stats")).toContainText("Stages, from 2 solves");
+  await page.getByRole("button", { name: "By case" }).click();
+  await page.getByLabel("Sort by").selectOption("Recognition");
+  await expect(page.getByRole("table", { name: "Cases" })).toContainText(/0\.\d\d/);
+});
+
 test("smart practice picks without repeats and says why", async ({ page }) => {
   await login(page);
   await page.getByTestId("PLL-T").click({ position: { x: 4, y: 4 } });
