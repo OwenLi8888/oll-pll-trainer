@@ -104,6 +104,22 @@ test("edits survive refresh and reach a second device", async ({ page, browser }
   await expect(page.getByText("It solves this case")).toBeVisible();
   await wait2;
 
+  // A second alg joins the first, and either can be picked.
+  const algs = page.getByTestId("algs").getByRole("radio");
+  await expect(algs).toHaveCount(2);
+  await alg.fill("U2 R U R' U' R' F R2 U' R' U' R U R' F'");
+  await page.getByRole("button", { name: "Save alg" }).click();
+  await expect(algs).toHaveCount(3);
+  await expect(page.getByLabel(/^U2 R U R'/)).toBeChecked();
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Remove" }).last().click();
+  await expect(algs).toHaveCount(2);
+  await expect(algs.first()).toBeChecked(); // back to JPerm's
+  const wait3 = synced(page);
+  await page.getByLabel(/^U R U R'/).check();
+  await wait3;
+  await page.waitForTimeout(1500);
+
   const other = await browser.newPage();
   await login(other);
   await expect(other.getByTestId("PLL-T")).toHaveAttribute("data-status", "green");
@@ -286,6 +302,8 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   await page.goto(`${PRIVATE}/times`);
   await page.getByLabel("Session", { exact: true }).selectOption("All sessions");
   await expect(page.getByTestId("total-Solves")).toHaveText("5");
+  await page.locator("tbody a").first().click();
+  await expect(page.getByTestId("log")).toContainText(/1 solves, best \d/);
 });
 
 test("import preview and backup round trip", async ({ page }) => {

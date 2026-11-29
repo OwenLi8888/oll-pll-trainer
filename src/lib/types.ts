@@ -17,7 +17,10 @@ export type SeedCase = {
 /** The user's edits to one case, keyed by case id in the overlay. */
 export type CaseEdit = {
   displayName?: string;
+  /** The alg in use. null or missing means JPerm's. */
   myAlg?: string | null;
+  /** Every alg the user has saved for this case. */
+  algs?: string[];
   status?: Status;
   notes?: string;
   /** Quarter turns clockwise from the angle the active alg starts at. */
@@ -29,6 +32,7 @@ export type CaseEdit = {
 export type Case = SeedCase & {
   displayName: string;
   myAlg: string | null;
+  algs: string[];
   status: Status;
   notes: string;
   turns: number;

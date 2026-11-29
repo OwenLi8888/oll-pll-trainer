@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { checkSameCase } from "@/lib/cube";
 import { diffImport, parseImport, type ImportChange } from "@/lib/importer";
-import { activeAlg } from "@/lib/state";
+import { activeAlg, saveAlg } from "@/lib/state";
 import { applyEdits, useStore } from "@/lib/store";
 
 type Preview = { changes: (ImportChange & { warning: string })[]; errors: string[]; total: number };
@@ -32,7 +32,7 @@ export default function ImportPage() {
         preview.changes.map(({ target, alg, name }) => [
           target.id,
           {
-            ...(alg !== activeAlg(target) ? { myAlg: alg } : {}),
+            ...(alg !== activeAlg(target) ? saveAlg(target, alg) : {}),
             ...(name !== undefined ? { displayName: name } : {}),
           },
         ]),

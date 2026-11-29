@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
 import { CubeView } from "@/components/CubeView";
 import { StatusChip, StatusPicker } from "@/components/StatusChip";
 import { algFrom, aufOf, checkSameCase } from "@/lib/cube";
-import { activeAlg, SEED } from "@/lib/state";
+import { SolveActions } from "@/components/SolveActions";
+import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
+import { formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
 import type { Case } from "@/lib/types";
 
 export function CaseDetail({ id }: { id: string }) {
@@ -55,15 +57,8 @@ export function CaseDetail({ id }: { id: string }) {
               {c.notes && <p className="text-sm whitespace-pre-wrap">{c.notes}</p>}
             </section>
           )}
-          <section className="panel flex flex-col gap-2">
-            <h2 className="font-semibold">JPerm reference</h2>
-            <p className="alg">{c.jpermAlg}</p>
-            {c.jpermAltAlgs.map((a) => (
-              <p key={a} className="alg text-muted">
-                {a}
-              </p>
-            ))}
-          </section>
+          <Algs c={c} canWrite={canWrite} />
+          <Log c={c} canWrite={canWrite} />
         </div>
       </div>
     </main>
@@ -134,22 +129,106 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
   );
 }
 
+/** Every alg for the case. The picked one is used on the cards, here and in the trainer. */
+function Algs({ c, canWrite }: { c: Case; canWrite: boolean }) {
+  const rows = [
+    ...[c.jpermAlg, ...c.jpermAltAlgs].map((alg) => ({ alg, mine: false })),
+    ...c.algs.map((alg) => ({ alg, mine: true })),
+  ];
+  return (
+    <section className="panel flex flex-col gap-2">
+      <h2 className="font-semibold">Algs</h2>
+      <ul className="flex flex-col gap-1" data-testid="algs">
+        {rows.map(({ alg, mine }) => (
+          <li key={alg} className="flex items-center gap-2">
+            <label className="flex min-h-9 grow items-center gap-2">
+              <input
+                type="radio"
+                name="alg"
+                className="size-5 shrink-0"
+                disabled={!canWrite}
+                checked={alg === activeAlg(c)}
+                onChange={() => editCases([c.id], chooseAlg(c, alg))}
+              />
+              <span className="alg">{alg}</span>
+            </label>
+            <span className="text-xs text-muted">{mine ? "Mine" : "JPerm"}</span>
+            {mine && canWrite && (
+              <button
+                className="btn min-h-8 px-2 text-xs"
+                onClick={() => {
+                  if (window.confirm(`Remove ${alg}?`)) editCases([c.id], removeAlg(c, alg));
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canWrite && c.algs.length >= MAX_ALGS && (
+        <p className="text-xs text-muted">The list is full. Saving another drops the oldest.</p>
+      )}
+    </section>
+  );
+}
+
+const LOG_SIZE = 20;
+
+/** Times recorded on this case, newest first, across every session. */
+function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
+  const { solves, sessions } = useStore();
+  const mine = useMemo(() => solves.filter((s) => s.caseId === c.id), [solves, c.id]);
+  const stats = useMemo(() => summarize(mine.map(resultOf)), [mine]);
+  const name = (id: string) => sessions.find((s) => s.id === id)?.name;
+  return (
+    <section className="panel flex flex-col gap-2 text-sm" data-testid="log">
+      <h2 className="text-base font-semibold">Times</h2>
+      {mine.length === 0 ? (
+        <p className="text-muted">No times for this case yet.</p>
+      ) : (
+        <>
+          <p className="tabular-nums">
+            {`${stats.count} solves, best ${formatResult(stats.best)}, mean ${formatResult(stats.mean)}, best ao5 ${formatResult(stats.bestAo5)}`}
+          </p>
+          <ol className="flex flex-col gap-1">
+            {mine
+              .slice(-LOG_SIZE)
+              .reverse()
+              .map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <strong className="tabular-nums">{formatSolve(s)}</strong>
+                  <span className="grow text-xs text-muted">
+                    {`${new Date(s.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}, ${name(s.sessionId)}`}
+                  </span>
+                  {canWrite && <SolveActions solve={s} />}
+                </li>
+              ))}
+          </ol>
+          {mine.length > LOG_SIZE && <p className="text-xs text-muted">{`Latest ${LOG_SIZE} shown.`}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 function Editor({ c }: { c: Case }) {
-  const [alg, setAlg] = useState(c.myAlg ?? "");
+  const [alg, setAlg] = useState("");
   const [name, setName] = useState(c.displayName);
   const [notes, setNotes] = useState(c.notes);
   const [warning, setWarning] = useState("");
   const [saved, setSaved] = useState("");
 
-  function store(value: string | null, message: string) {
-    editCases([c.id], { myAlg: value });
+  function store(value: string, message: string) {
+    editCases([c.id], saveAlg(c, value));
+    setAlg("");
     setWarning("");
     setSaved(message);
   }
-  async function saveAlg() {
+  async function checkAndSave() {
     const value = alg.trim();
     setSaved("");
-    if (!value) return store(null, "Using the JPerm alg.");
+    if (!value) return;
     const check = await checkSameCase(c.set, value, c.jpermAlg);
     if (check.ok) store(value, "Alg saved. It solves this case.");
     else setWarning(check.message);
@@ -165,7 +244,7 @@ function Editor({ c }: { c: Case }) {
       <StatusPicker status={c.status} onChange={(status) => editCases([c.id], { status })} />
       <div className="flex flex-col gap-2">
         <label className="flex flex-col gap-1 text-sm">
-          My alg
+          Add my alg
           <input
             className="field font-mono"
             value={alg}
@@ -179,22 +258,12 @@ function Editor({ c }: { c: Case }) {
               setWarning("");
               setSaved("");
             }}
-            onKeyDown={(e) => e.key === "Enter" && void saveAlg()}
+            onKeyDown={(e) => e.key === "Enter" && void checkAndSave()}
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={() => void saveAlg()}>
+          <button className="btn btn-primary" disabled={!alg.trim()} onClick={() => void checkAndSave()}>
             Save alg
-          </button>
-          <button
-            className="btn"
-            disabled={c.myAlg === null && !alg}
-            onClick={() => {
-              setAlg("");
-              store(null, "Using the JPerm alg.");
-            }}
-          >
-            Reset to JPerm alg
           </button>
         </div>
         {warning && (

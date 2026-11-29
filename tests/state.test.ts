@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SEED, buildCases, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
+import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
 import { DEFAULT_SETTINGS, cleanTrainerSettings, inPool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
@@ -47,6 +47,36 @@ describe("overlay", () => {
     const merged = buildCases(mergeStates(current, restored));
     expect(merged[0].status).toBe("yellow");
     expect(merged[1].status).toBe("white");
+  });
+});
+
+describe("several algs per case", () => {
+  const seed = SEED.find((s) => s.id === "PLL-Aa")!;
+  const apply = (edit: object, patch: object) => ({ ...edit, ...patch, updatedAt: T1 });
+  it("saves, switches and removes without losing the others", () => {
+    let edit = apply({}, saveAlg(buildCase(seed, undefined), "R"));
+    edit = apply(edit, { turns: 2 });
+    edit = apply(edit, saveAlg(buildCase(seed, edit), "L"));
+    let c = buildCase(seed, edit);
+    expect([c.algs, activeAlg(c), c.turns]).toEqual([["R", "L"], "L", 0]);
+    edit = apply(edit, chooseAlg(c, seed.jpermAlg));
+    c = buildCase(seed, edit);
+    expect([c.algs, activeAlg(c)]).toEqual([["R", "L"], seed.jpermAlg]);
+    edit = apply(edit, chooseAlg(c, "R"));
+    edit = apply(edit, removeAlg(buildCase(seed, edit), "R"));
+    c = buildCase(seed, edit);
+    expect([c.algs, activeAlg(c)]).toEqual([["L"], seed.jpermAlg]);
+  });
+  it("keeps an alg from before lists, and does not repeat known ones", () => {
+    expect(buildCase(seed, { myAlg: "old", updatedAt: T1 }).algs).toEqual(["old"]);
+    const alt = seed.jpermAltAlgs[0];
+    expect(saveAlg(buildCase(seed, undefined), alt)).toEqual({ myAlg: alt, turns: 0, algs: [] });
+    expect(chooseAlg(buildCase(seed, undefined), seed.jpermAlg)).toEqual({});
+  });
+  it("limits what it reads", () => {
+    const s = parseState({ version: 1, cases: { "PLL-T": { algs: ["", 5, ...Array(30).fill("R")], turns: 7, updatedAt: T1 } } });
+    expect(s.cases["PLL-T"].algs).toHaveLength(MAX_ALGS);
+    expect(s.cases["PLL-T"].turns).toBeUndefined();
   });
 });
 

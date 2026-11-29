@@ -31,11 +31,41 @@ export const emptyState = (): AppState => ({
   solves: {},
 });
 
+export const MAX_ALGS = 20;
+
+/** Saved algs, including one set before lists existed. JPerm's own are listed separately. */
+function savedAlgs(seed: SeedCase, edit: CaseEdit | undefined): string[] {
+  const all = [...(edit?.algs ?? []), ...(edit?.myAlg ? [edit.myAlg] : [])];
+  return [...new Set(all)].filter((a) => a !== seed.jpermAlg && !seed.jpermAltAlgs.includes(a));
+}
+
+/** Edit that starts using an alg. The saved angle belonged to the old alg, so it starts over. */
+export function chooseAlg(c: Case, alg: string) {
+  if (alg === activeAlg(c)) return {};
+  return { myAlg: alg === c.jpermAlg ? null : alg, turns: 0 };
+}
+/** Edit that saves an alg in the list and starts using it. The oldest drops off a full list. */
+export function saveAlg(c: Case, alg: string) {
+  const known = c.algs.includes(alg) || c.jpermAlg === alg || c.jpermAltAlgs.includes(alg);
+  return {
+    ...chooseAlg(c, alg),
+    algs: known ? c.algs : [...c.algs, alg].slice(-MAX_ALGS),
+  };
+}
+/** Edit that forgets an alg, going back to JPerm's if it was in use. */
+export function removeAlg(c: Case, alg: string) {
+  return {
+    algs: c.algs.filter((a) => a !== alg),
+    ...(alg === activeAlg(c) ? { myAlg: null, turns: 0 } : {}),
+  };
+}
+
 export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
   return {
     ...seed,
     displayName: edit?.displayName ?? seed.jpermName,
     myAlg: edit?.myAlg ?? null,
+    algs: savedAlgs(seed, edit),
     status: edit?.status ?? "white",
     notes: edit?.notes ?? "",
     turns: edit?.turns ?? 0,
@@ -119,6 +149,11 @@ export function parseState(input: unknown): AppState {
     const edit: CaseEdit = { updatedAt: cleanTime(raw.updatedAt) };
     if (typeof raw.displayName === "string") edit.displayName = raw.displayName.slice(0, 100);
     if (typeof raw.myAlg === "string") edit.myAlg = raw.myAlg.slice(0, 500);
+    if (Array.isArray(raw.algs))
+      edit.algs = raw.algs
+        .filter((a): a is string => typeof a === "string" && a.trim() !== "")
+        .slice(-MAX_ALGS)
+        .map((a) => a.slice(0, 500));
     if (STATUSES.includes(raw.status as Status)) edit.status = raw.status as Status;
     if (typeof raw.notes === "string") edit.notes = raw.notes.slice(0, 5000);
     if (typeof raw.turns === "number" && [0, 1, 2, 3].includes(raw.turns)) edit.turns = raw.turns;
