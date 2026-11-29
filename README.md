@@ -89,8 +89,8 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
 - **Trainer:** set the pace in seconds per case or cases per 60 seconds. Orientation is either your
   saved angle, or random from the turns you tick. Smart practice shows learning, slow, failed and
   neglected cases more often and says why it picked each one; it never repeats a case back to back.
-  Start sprint (or S) hides everything but the cube and the timer; automatic cases run during a
-  sprint. Esc or S ends it. On a laptop the trainer fits the window without scrolling.
+  The gear (or G) opens every setting. Start (or S) hides the navigation bar and runs automatic
+  cases; Esc or S ends it. The trainer fits the window without scrolling.
 
 ## Timer
 

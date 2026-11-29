@@ -141,6 +141,7 @@ export function SolveTimer({
         press(e.key === "Escape");
         return;
       }
+      if (!enabledRef.current && current === "idle") return; // keys belong to something else
       if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -148,6 +149,7 @@ export function SolveTimer({
     }
     function onKeyUp(e: KeyboardEvent) {
       if (e.key !== " " || typing(e)) return;
+      if (!enabledRef.current && current === "idle") return;
       e.preventDefault(); // a focused button would fire its click here
       release();
     }

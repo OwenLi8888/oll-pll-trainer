@@ -1,39 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { SettingsIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { CubeView } from "@/components/CubeView";
-import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
-import { SessionFigures, TimerBox } from "@/components/TimerPanel";
+import { STATUS_LABEL } from "@/components/StatusChip";
+import { StatusDot } from "@/components/StatusToggles";
+import { TimerBox } from "@/components/TimerPanel";
+import { TrainerSheet } from "@/components/TrainerSheet";
+import { Button } from "@/components/ui/button";
 import { aufOf, type Auf } from "@/lib/cube";
 import { needs, pickCase } from "@/lib/practice";
-import { activeAlg, SEED, type TimedSolve } from "@/lib/state";
-import { editCases, saveTrainer, useStore } from "@/lib/store";
+import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
+import { editCases, markSeen, saveTrainer, useStore } from "@/lib/store";
 import { solveMode } from "@/lib/times";
-import {
-  casesPerMinute,
-  groupKey,
-  inPool,
-  MAX_SECONDS,
-  MIN_SECONDS,
-  secondsFor,
-  shuffleBag,
-  TURN_NAMES,
-  turnFor,
-  type TrainerSettings,
-} from "@/lib/trainer";
-import { STATUSES, type Case, type CaseSet, type Status } from "@/lib/types";
+import { inPool, shuffleBag, turnFor, type TrainerSettings } from "@/lib/trainer";
+import { STATUSES, type Case, type Status } from "@/lib/types";
 
-const GROUPS = [...new Set(SEED.map(groupKey))];
-const SETS: CaseSet[] = ["OLL", "PLL"];
-const toggle = <T,>(list: T[], item: T) =>
-  list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
   const { cases, solves, trainerSettings: settings, canWrite, sync } = useStore();
   const drills = useMemo(() => solves.filter((s) => solveMode(s) === "drill"), [solves]);
+  const [open, setOpen] = useState(false); // the settings sheet
   const [sprint, setSprint] = useState(false);
   const [solving, setSolving] = useState(false);
+  const pool = useMemo(() => cases.filter((c) => inPool(c, settings)), [cases, settings]);
 
   // The navigation bar lives outside this page.
   useEffect(() => {
@@ -45,7 +37,7 @@ export default function TrainPage() {
     return () => document.documentElement.removeAttribute("data-solving");
   }, [solving]);
 
-  if (sync === "loading") return <main className="p-4 text-muted-foreground">Loading</main>;
+  if (sync === "loading") return <main className="p-6 text-muted-foreground">Loading</main>;
   // Any pool change starts a fresh round; status edits made while training do not.
   const poolKey = JSON.stringify([
     settings.sets,
@@ -54,39 +46,35 @@ export default function TrainPage() {
     settings.only,
     settings.smart,
   ]);
-  const timing = settings.timer && canWrite;
-  const side = `${sprint ? "hidden" : "flex"} ${solving ? "invisible" : ""} min-h-0 flex-col`;
   return (
-    // On a laptop everything fits the window; smaller screens stack and scroll.
-    <main
-      className={`grid gap-3 p-3 lg:h-[calc(100dvh-var(--nav-h))] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden ${
-        sprint ? "" : "lg:grid-cols-[12rem_minmax(0,1fr)_16rem]"
-      }`}
-    >
+    <main className="relative h-[calc(100dvh-var(--nav-h))] overflow-hidden">
       <h1 className="sr-only">Trainer</h1>
-      <aside className={`${side} order-2 lg:order-none`} data-testid="left-panel">
-        {timing ? (
-          <section className="panel p-3">
-            <SessionFigures mode="drill" settings={settings} />
-          </section>
-        ) : (
-          <Pace settings={settings} onChange={saveTrainer} />
-        )}
-      </aside>
       <Session
         key={poolKey}
         cases={cases}
+        pool={pool}
         solves={drills}
         settings={settings}
         canWrite={canWrite}
         sprint={sprint}
         solving={solving}
+        idle={open}
         onSprint={setSprint}
         onSolving={setSolving}
+        onSettings={() => setOpen(true)}
       />
-      <aside className={`${side} order-3 lg:order-none`} data-testid="right-panel">
-        <Settings settings={settings} canWrite={canWrite} onChange={saveTrainer} />
-      </aside>
+      <TrainerSheet
+        open={open}
+        onOpenChange={setOpen}
+        settings={settings}
+        onChange={saveTrainer}
+        canWrite={canWrite}
+        matching={pool.length}
+        onStart={() => {
+          setOpen(false);
+          setSprint(true);
+        }}
+      />
     </main>
   );
 }
@@ -110,28 +98,32 @@ const newRound = (bag: string[], step: number, why = ""): Round => ({
 
 function Session({
   cases,
+  pool,
   solves,
   settings,
   canWrite,
   sprint,
   solving,
+  idle,
   onSprint,
   onSolving,
+  onSettings,
 }: {
   cases: Case[];
+  pool: Case[];
   solves: TimedSolve[];
   settings: TrainerSettings;
   canWrite: boolean;
-  /** Only the cube and what you need to solve are on screen. */
+  /** Started: the navigation bar is hidden and automatic cases run. */
   sprint: boolean;
   solving: boolean;
+  /** The settings are open, so nothing here reacts to keys or runs. */
+  idle: boolean;
   onSprint: (on: boolean) => void;
   onSolving: (on: boolean) => void;
+  onSettings: () => void;
 }) {
-  const poolIds = useMemo(
-    () => cases.filter((c) => inPool(c, settings)).map((c) => c.id),
-    [cases, settings],
-  );
+  const poolIds = useMemo(() => pool.map((c) => c.id), [pool]);
   // Null when every case is equal. Recent enough: refreshed whenever a solve or status changes.
   const [openedAt] = useState(() => Date.now());
   const weights = useMemo(
@@ -152,26 +144,36 @@ function Session({
   const [paused, setPaused] = useState(false);
 
   const current = cases.find((c) => c.id === round.bag[round.index]);
+  const currentId = current?.id;
+  const timing = settings.timer && canWrite;
+  const auto = settings.mode === "auto" && !timing && sprint;
 
   const next = useCallback(() => {
+    if (currentId && canWrite) markSeen(currentId);
     setRound((r) => {
       if (r.index + 1 < r.bag.length)
         return { ...r, index: r.index + 1, random: Math.random(), preAuf: randomAuf(), step: r.step + 1 };
       return makeRound(r.step + 1, r.bag[r.index]);
     });
-  }, [makeRound]);
+  }, [makeRound, currentId, canWrite]);
   const reveal = useCallback(
     () => setRevealedStep((s) => (s === round.step ? -1 : round.step)),
     [round.step],
   );
-  const currentId = current?.id;
-  const timing = settings.timer && canWrite;
+  const setStatus = useCallback(
+    (status: Status) => {
+      if (!current || !canWrite) return;
+      editCases([current.id], { status });
+      toast(`${caseName(current)} → ${STATUS_LABEL[status]}`, { id: "status", duration: 1500 });
+    },
+    [current, canWrite],
+  );
 
   useEffect(() => {
+    if (idle) return;
     function onKey(e: KeyboardEvent) {
-      const el = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (el.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select")) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [role=dialog]")) return;
       const key = e.key.toLowerCase();
       if (e.key === " ") {
         e.preventDefault(); // also stops a focused button from firing
@@ -179,13 +181,13 @@ function Session({
       } else if (key === "a") reveal();
       else if (key === "p") setPaused((p) => !p);
       else if (key === "s") onSprint(!sprint);
+      else if (key === "g") onSettings();
       else if (e.key === "Escape" && sprint) onSprint(false);
-      else if (canWrite && currentId && ["1", "2", "3"].includes(key))
-        editCases([currentId], { status: STATUSES[Number(key) - 1] });
+      else if (["1", "2", "3"].includes(key)) setStatus(STATUSES[Number(key) - 1]);
     }
     // A focused button fires its click on space keyup.
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === " " && (e.target as HTMLElement).closest("button, summary")) e.preventDefault();
+      if (e.key === " " && (e.target as HTMLElement).closest("button")) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp);
@@ -193,53 +195,55 @@ function Session({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [next, reveal, canWrite, currentId, timing, sprint, onSprint]);
+  }, [idle, next, reveal, setStatus, timing, sprint, onSprint, onSettings]);
+
+  const gear = (
+    <Button
+      variant="ghost"
+      size="icon-lg"
+      className={`absolute top-3 right-4 z-10 text-muted-foreground ${solving ? "invisible" : ""}`}
+      aria-label="Settings"
+      onClick={onSettings}
+    >
+      <SettingsIcon />
+    </Button>
+  );
 
   if (!current)
     return (
-      <section className="panel order-1 flex flex-col items-center justify-center gap-3 lg:order-none">
-        {poolIds.length ? (
-          <button className="btn" onClick={next}>
-            Start
-          </button>
-        ) : (
-          <p>No cases match these settings. Pick more sets, statuses or groups.</p>
-        )}
-        {sprint && (
-          <button className="btn" onClick={() => onSprint(false)}>
-            Stop sprint
-          </button>
-        )}
+      <section className="flex h-full flex-col items-center justify-center gap-4">
+        {gear}
+        <p>No cases match these settings.</p>
+        <Button onClick={onSettings}>Open settings</Button>
       </section>
     );
 
   const showAlg = settings.showAlg || revealedStep === round.step;
   const auf = aufOf(current.turns + turnFor(settings, round.random));
-  const auto = settings.mode === "auto" && !timing;
-  const hide = solving ? "invisible" : "";
   return (
-    <section
-      className="order-1 flex min-h-0 flex-col gap-2 lg:order-none lg:h-full"
-      data-testid="trainer"
-      data-sprint={sprint}
-    >
-      <p className={`text-center text-sm text-muted-foreground ${hide}`} data-testid="progress">
-        {weights
-          ? `Case ${round.step + 1}, picked because: ${round.why}`
-          : `${round.index + 1} / ${round.bag.length} in this round`}
+    <section className="flex h-full flex-col" data-testid="trainer" data-sprint={sprint}>
+      {auto && (
+        <Countdown
+          key={round.step}
+          seconds={settings.seconds}
+          paused={paused || idle}
+          onDone={next}
+        />
+      )}
+      <p
+        className={`absolute top-4 left-6 z-10 text-sm text-muted-foreground tabular-nums ${solving ? "invisible" : ""}`}
+        data-testid="progress"
+      >
+        {weights ? `Case ${round.step + 1}` : `${round.index + 1} / ${round.bag.length}`}
       </p>
-      <div className="h-1.5 shrink-0">
-        {auto && sprint && (
-          <Countdown key={round.step} seconds={settings.seconds} paused={paused} onDone={next} />
-        )}
-      </div>
-      <div className="relative min-h-0 lg:flex-1">
+      {gear}
+      <div className="relative min-h-0 flex-1">
         <div
-          onClick={(auto && sprint) || timing ? undefined : next}
+          onClick={auto || timing ? undefined : next}
           data-testid="stage"
           data-case={current.id}
           data-auf={auf}
-          className="relative mx-auto aspect-square w-full max-w-[min(100%,60dvh)] lg:absolute lg:inset-0 lg:m-auto lg:h-full lg:w-auto lg:max-w-full"
+          className="absolute inset-0 m-auto aspect-square h-full max-w-full"
         >
           <CubeView
             set={current.set}
@@ -251,65 +255,99 @@ function Session({
             label="Case to solve"
           />
         </div>
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 p-4"
+          aria-live="polite"
+        >
+          {showAlg && (
+            <div
+              className={`pointer-events-auto flex max-w-full flex-col items-center gap-2 rounded-xl border bg-background px-6 py-3 ${solving ? "invisible" : ""}`}
+              data-testid="reveal"
+            >
+              <p className="text-sm text-muted-foreground">
+                {caseName(current)}
+                {round.why && `, picked because: ${round.why}`}
+              </p>
+              <p className="alg text-center text-2xl" data-testid="alg">
+                {activeAlg(current)}
+              </p>
+              {canWrite && (
+                <div className="flex gap-1" role="group" aria-label="Status">
+                  {STATUSES.map((s) => (
+                    <button
+                      key={s}
+                      className={`grid size-8 place-items-center rounded-full ${
+                        s === current.status ? "ring-2 ring-ring" : ""
+                      }`}
+                      aria-pressed={s === current.status}
+                      aria-label={STATUS_LABEL[s]}
+                      onClick={() => setStatus(s)}
+                    >
+                      <StatusDot status={s} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {timing && (
-        <TimerBox
-          mode="drill"
-          caseId={current.id}
-          settings={settings}
-          onDone={next}
-          onActive={onSolving}
-        />
+        <div className="mx-auto w-full max-w-xl px-6 pb-4">
+          <TimerBox
+            mode="drill"
+            caseId={current.id}
+            settings={settings}
+            enabled={!idle}
+            onDone={next}
+            onActive={onSolving}
+          />
+        </div>
       )}
-      <div className="min-h-12 shrink-0 text-center" aria-live="polite">
-        {showAlg && (
-          <>
-            <p className="text-sm font-semibold">{current.displayName}</p>
-            <p className="alg" data-testid="alg">
-              {activeAlg(current)}
-            </p>
-          </>
-        )}
-      </div>
-      <div className={`flex shrink-0 flex-wrap items-center justify-center gap-2 ${hide}`}>
-        <button
-          className={`btn ${sprint ? "" : "btn-primary"}`}
-          onClick={() => {
-            setPaused(false);
-            onSprint(!sprint);
-          }}
-        >
-          {sprint ? "Stop sprint" : "Start sprint"}
-        </button>
-        <button className="btn" onClick={next}>
-          {timing ? "Skip" : "Next"}
-        </button>
-        <button className="btn" onClick={reveal} disabled={settings.showAlg}>
-          {showAlg ? "Hide alg" : "Show alg"}
-        </button>
-        {auto && sprint && (
-          <button className="btn" onClick={() => setPaused(!paused)}>
-            {paused ? "Resume" : "Pause"}
-          </button>
-        )}
-        {!sprint &&
-          (canWrite ? (
-            <StatusPicker
-              status={current.status}
-              onChange={(status) => editCases([current.id], { status })}
-            />
-          ) : (
-            <StatusChip status={current.status} name={current.displayName} />
-          ))}
-      </div>
-      {!sprint && (
-        <p className={`hidden shrink-0 text-center text-xs text-muted-foreground lg:block ${hide}`}>
-          {timing
-            ? "Hold space, let go: start. Any key: stop. Esc: DNF. A: alg. S: sprint. 1, 2, 3: status."
-            : "Space: next. A: alg. S: sprint. P: pause. 1, 2, 3: status."}
-        </p>
-      )}
+      {!showAlg && !sprint && !solving && <Hint timing={timing} />}
     </section>
+  );
+}
+
+const HINT_KEY = "ollpll.hintSeen";
+const hintListeners = new Set<() => void>();
+const subscribeHint = (f: () => void) => {
+  hintListeners.add(f);
+  return () => {
+    hintListeners.delete(f);
+  };
+};
+function hintSeen(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return true; // cannot be remembered, so do not nag
+  }
+}
+
+/** The keyboard shortcuts, until they are dismissed once. */
+function Hint({ timing }: { timing: boolean }) {
+  const seen = useSyncExternalStore(subscribeHint, hintSeen, () => true);
+  if (seen) return null;
+  return (
+    <div
+      className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-4 rounded-xl border bg-background px-4 py-2 text-sm whitespace-nowrap text-muted-foreground"
+      data-testid="hint"
+    >
+      {timing
+        ? "Hold space and let go: start. Any key: stop. Esc: DNF. A: alg. G: settings."
+        : "Space: next. A: alg. 1 2 3: status. S: start. P: pause. G: settings."}
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          localStorage.setItem(HINT_KEY, "1");
+          hintListeners.forEach((f) => f());
+        }}
+      >
+        Got it
+      </Button>
+    </div>
   );
 }
 
@@ -339,200 +377,11 @@ function Countdown({
     if (done) onDone();
   }, [done, onDone]);
   return (
-    <div className="h-full overflow-hidden rounded-full bg-border" data-testid="countdown">
+    <div className="absolute inset-x-0 top-0 z-10 h-1 bg-muted" data-testid="countdown">
       <div
         className="h-full bg-primary"
         style={{ width: `${Math.max(0, 100 - elapsed / (seconds * 10))}%` }}
       />
     </div>
-  );
-}
-
-/** How fast new cases come up in a sprint. Moving a slider switches automatic mode on. */
-function Pace({
-  settings,
-  onChange,
-}: {
-  settings: TrainerSettings;
-  onChange: (s: TrainerSettings) => void;
-}) {
-  const setSeconds = (seconds: number) => onChange({ ...settings, seconds, mode: "auto" });
-  const perMinute = casesPerMinute(settings.seconds);
-  const sliders = [
-    {
-      label: "Seconds per case",
-      text: `Speed: ${settings.seconds} s per case`,
-      range: { min: MIN_SECONDS, max: MAX_SECONDS, step: 0.5, value: settings.seconds },
-      change: setSeconds,
-    },
-    {
-      label: "Cases per 60 seconds",
-      text: `${perMinute} cases per 60 seconds`,
-      range: { min: 60 / MAX_SECONDS, max: 60 / MIN_SECONDS, step: 1, value: perMinute },
-      change: (n: number) => setSeconds(secondsFor(n)),
-    },
-  ];
-  return (
-    <section
-      className="panel flex min-h-0 flex-col gap-2 p-3 text-sm lg:max-h-[30rem] lg:flex-1"
-      aria-label="Pace"
-    >
-      <label className="flex items-center gap-2 font-medium">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0"
-          checked={settings.mode === "auto"}
-          onChange={() =>
-            onChange({ ...settings, mode: settings.mode === "auto" ? "manual" : "auto" })
-          }
-        />
-        Show a new case automatically
-      </label>
-      <div className="flex min-h-48 flex-1 justify-around lg:min-h-0">
-        {sliders.map((s) => (
-          <label key={s.label} className="flex min-h-0 w-20 flex-col items-center gap-2">
-            <input
-              type="range"
-              aria-label={s.label}
-              className="range-vertical min-h-0 flex-1"
-              {...s.range}
-              onChange={(e) => s.change(Number(e.target.value))}
-            />
-            <span className="min-h-10 text-center text-xs">{s.text}</span>
-          </label>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {settings.mode === "auto"
-          ? "Starts when you start a sprint."
-          : "Off: press space or tap the cube for the next case."}
-      </p>
-    </section>
-  );
-}
-
-function Settings({
-  settings,
-  canWrite,
-  onChange,
-}: {
-  settings: TrainerSettings;
-  canWrite: boolean;
-  onChange: (s: TrainerSettings) => void;
-}) {
-  const [picking, setPicking] = useState(false);
-  const set = (patch: Partial<TrainerSettings>) => onChange({ ...settings, ...patch });
-  const check = (label: string, checked: boolean, change: () => void) => (
-    <label key={label} className="flex min-h-6 items-center gap-2">
-      <input type="checkbox" className="size-4 shrink-0" checked={checked} onChange={change} />
-      {label}
-    </label>
-  );
-  const groups = GROUPS.filter((g) => settings.sets.some((s) => g.startsWith(s)));
-  return (
-    <section className="panel relative flex flex-col gap-2 p-3 text-sm" aria-label="Settings">
-      <div>
-        {check("Smart practice", settings.smart, () => set({ smart: !settings.smart }))}
-        {canWrite &&
-          check("Solve timer", settings.timer, () => set({ timer: !settings.timer }))}
-        {canWrite &&
-          settings.timer &&
-          check("Show time while solving", settings.showTime, () =>
-            set({ showTime: !settings.showTime }),
-          )}
-      </div>
-      {settings.only.length > 0 && (
-        <div className="flex flex-col items-start gap-1" data-testid="only">
-          <p>{`Practising ${settings.only.length} picked cases. The filters are off.`}</p>
-          <button className="btn min-h-8" onClick={() => set({ only: [] })}>
-            Use filters again
-          </button>
-        </div>
-      )}
-      <fieldset>
-        <legend className="font-medium">Cases</legend>
-        <div className="flex gap-4">
-          {SETS.map((s) =>
-            check(s, settings.sets.includes(s), () => {
-              const sets = toggle(settings.sets, s);
-              // Drop group picks from a set that is now off, or the pool would be empty.
-              set({ sets, groups: settings.groups.filter((g) => sets.some((x) => g.startsWith(x))) });
-            }),
-          )}
-        </div>
-        <div className="flex flex-wrap gap-x-4">
-          {STATUSES.map((s: Status) =>
-            check(STATUS_LABEL[s], settings.statuses.includes(s), () =>
-              set({ statuses: toggle(settings.statuses, s) }),
-            ),
-          )}
-        </div>
-        <button
-          className="btn mt-1 min-h-8"
-          aria-expanded={picking}
-          onClick={() => setPicking(!picking)}
-        >
-          {settings.groups.length ? `Groups: ${settings.groups.length} picked` : "Groups: all"}
-        </button>
-      </fieldset>
-      {picking && (
-        <div
-          className="panel z-10 flex flex-col gap-2 p-3 shadow-lg lg:absolute lg:top-0 lg:right-0 lg:w-[30rem]"
-          role="dialog"
-          aria-label="Groups"
-        >
-          <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
-            {groups.map((g) =>
-              check(g, settings.groups.includes(g), () => set({ groups: toggle(settings.groups, g) })),
-            )}
-          </div>
-          <div className="flex gap-2">
-            <button className="btn min-h-8" onClick={() => set({ groups: [] })}>
-              Use all groups
-            </button>
-            <button className="btn btn-primary min-h-8" onClick={() => setPicking(false)}>
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-      <fieldset>
-        <legend className="font-medium">Orientation</legend>
-        {(
-          [
-            ["best", "Best angle (your saved one)"],
-            ["random", "Random"],
-          ] as const
-        ).map(([value, text]) => (
-          <label key={value} className="flex min-h-6 items-center gap-2">
-            <input
-              type="radio"
-              name="orientation"
-              className="size-4 shrink-0"
-              checked={settings.orientation === value}
-              onChange={() => set({ orientation: value })}
-            />
-            {text}
-          </label>
-        ))}
-        {settings.orientation === "random" && (
-          <div className="pl-6">
-            {TURN_NAMES.map((name, turn) =>
-              check(name, settings.turns.includes(turn), () => {
-                const turns = toggle(settings.turns, turn).sort();
-                if (turns.length) set({ turns }); // at least one has to stay
-              }),
-            )}
-          </div>
-        )}
-      </fieldset>
-      <fieldset>
-        <legend className="font-medium">Display</legend>
-        {check("Always show alg", settings.showAlg, () => set({ showAlg: !settings.showAlg }))}
-        {check("3D view", settings.view === "3D", () =>
-          set({ view: settings.view === "3D" ? "2D" : "3D" }),
-        )}
-      </fieldset>
-    </section>
   );
 }

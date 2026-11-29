@@ -25,6 +25,8 @@ const OLL_MASK = {
   },
 };
 
+const FADE_MS = 120;
+
 type Props = {
   set: CaseSet;
   alg: string;
@@ -55,6 +57,8 @@ export function CubeView({
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const shown = useRef<TwistyPlayer | null>(null);
 
   // Thumbnails wait until they are near the viewport, so a 78 card grid stays fast.
   useEffect(() => {
@@ -93,8 +97,19 @@ export function CubeView({
         });
         player.style.width = "100%";
         player.style.height = "100%";
-        host.current.replaceChildren(player);
+        // The old case stays until the new one fades in over it.
+        const old = shown.current;
+        shown.current = player;
+        host.current.append(player);
+        player.style.position = "absolute";
+        player.style.inset = "0";
+        if (old) {
+          const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!calm) player.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS);
+          setTimeout(() => old.remove(), calm ? 0 : FADE_MS);
+        }
         setFailed(false);
+        setDrawn(true);
         onPlayer?.(player);
       } catch {
         if (!cancelled) setFailed(true);
@@ -102,13 +117,23 @@ export function CubeView({
     })();
     return () => {
       cancelled = true;
-      player?.remove();
       onPlayer?.(null);
     };
   }, [visible, set, alg, view, auf, preAuf, playable, onPlayer]);
 
+  useEffect(
+    () => () => {
+      shown.current?.remove();
+      shown.current = null;
+    },
+    [],
+  );
+
   return (
     <div className={`relative ${className}`} role="img" aria-label={label}>
+      {!drawn && !failed && (
+        <div aria-hidden className="absolute inset-[14%] rounded-lg bg-muted-foreground/15" />
+      )}
       <div ref={host} className="absolute inset-0" />
       {failed && (
         <p className="absolute inset-0 grid place-items-center text-center text-xs text-muted-foreground">

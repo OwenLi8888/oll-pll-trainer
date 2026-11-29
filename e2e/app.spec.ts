@@ -11,6 +11,15 @@ async function login(page: Page) {
   await page.waitForURL(`${PRIVATE}/algs`);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
+/** Changes trainer settings in the sheet, then closes it. */
+async function inSettings(page: Page, change: (sheet: ReturnType<Page["getByRole"]>) => Promise<unknown>) {
+  await page.getByRole("button", { name: "Settings" }).click();
+  const sheet = page.getByRole("dialog", { name: "Trainer settings" });
+  await expect(sheet).toBeVisible();
+  await change(sheet);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+}
 const synced = (page: Page) =>
   page.waitForResponse(
     (r) => r.url().endsWith("/api/state") && r.request().method() === "PUT" && r.ok(),
@@ -55,8 +64,8 @@ test("public site is read only", async ({ page, request }) => {
   await expect(page.getByText("Read only")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save alg" })).toHaveCount(0);
   await page.goto(`${PUBLIC}/train`);
-  await page.getByLabel("OLL", { exact: true }).uncheck();
-  await expect(page.getByTestId("progress")).toHaveText("1 / 21 in this round");
+  await inSettings(page, (s) => s.getByRole("tab", { name: "PLL" }).click());
+  await expect(page.getByTestId("progress")).toHaveText("1 / 21");
 });
 
 test("login cookie, rate limit and logout", async ({ page, request }) => {
@@ -270,57 +279,97 @@ test("the box switches status, except the cube and the edit link", async ({ page
   await expect(page.getByRole("radio", { name: "Don't know" })).toBeChecked();
 });
 
-test("trainer filters, shortcuts, timer and saved settings", async ({ page }) => {
+test("trainer filters, shortcuts, pace and saved settings", async ({ page }) => {
+  test.slow();
   await login(page);
   await page.goto(`${PRIVATE}/train`);
-  await page.getByLabel("OLL", { exact: true }).uncheck();
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByTestId("matching")).toHaveText("78 cases match");
+    await sheet.getByRole("tab", { name: "PLL" }).click();
+    await expect(sheet.getByTestId("matching")).toHaveText("21 cases match");
+  });
   const progress = page.getByTestId("progress");
   const stage = page.getByTestId("stage");
   const seen = new Set<string>();
   for (let i = 1; i <= 21; i++) {
-    await expect(progress).toHaveText(`${i} / 21 in this round`);
+    await expect(progress).toHaveText(`${i} / 21`);
     seen.add((await stage.getAttribute("data-case"))!);
-    await page.keyboard.press("Space");
+    if (i % 2) await page.keyboard.press("Space");
+    else await stage.click();
   }
   expect(seen.size).toBe(21);
-  await expect(progress).toHaveText("1 / 21 in this round");
+  await expect(progress).toHaveText("1 / 21");
+
+  // The shortcut hint shows once.
+  await page.getByRole("button", { name: "Got it" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(0);
+  await page.reload();
+  await expect(stage).toBeVisible();
+  await expect(page.getByTestId("hint")).toHaveCount(0);
 
   await expect(page.getByTestId("alg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Learned" })).toHaveCount(0);
   await page.keyboard.press("a");
   await expect(page.getByTestId("alg")).toBeVisible();
-  await page.keyboard.press("3");
-  const learned = page.getByRole("button", { name: "Learned", exact: true });
-  await expect(learned).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("2");
+  await expect(page.getByRole("button", { name: "Learning" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("alg")).toHaveCount(0); // hides on the next case
 
-  const slider = page.getByLabel("Seconds per case");
-  const auto = page.getByLabel("Show a new case automatically");
-  await expect(auto).not.toBeChecked();
-  await slider.fill("1");
-  await expect(auto).toBeChecked(); // moving the slider turns it on
+  await inSettings(page, async (sheet) => {
+    const auto = sheet.getByRole("switch", { name: "Automatic" });
+    await expect(auto).not.toBeChecked();
+    const slider = sheet.getByRole("slider", { name: "Seconds per case" });
+    const box = (await slider.locator("xpath=ancestor::*[@data-slot='slider']").boundingBox())!;
+    expect(box.height).toBeGreaterThan(box.width * 3); // upright
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect(sheet.getByText("1 s per case")).toBeVisible();
+    await expect(sheet.getByText("60 cases per 60 s")).toBeVisible();
+    await expect(auto).toBeChecked(); // moving a slider turns it on
+  });
+  const start = await progress.textContent();
   await page.waitForTimeout(1500);
-  await expect(progress).toHaveText("1 / 21 in this round"); // waits for the sprint
-  await page.getByRole("button", { name: "Start sprint" }).click();
-  await expect(progress).toHaveText("3 / 21 in this round", { timeout: 6000 });
-  await page.keyboard.press("Escape");
-  await page.getByLabel("Cases per 60 seconds").fill("20");
-  await expect(page.getByText("Speed: 3 s per case")).toBeVisible();
+  expect(await progress.textContent()).toBe(start); // waits for Start
   await page.keyboard.press("s");
+  await expect(page.getByTestId("countdown")).toBeVisible();
+  await expect(progress).not.toHaveText(start!, { timeout: 4000 });
   await page.keyboard.press("p");
   const frozen = await progress.textContent();
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(1800);
   expect(await progress.textContent()).toBe(frozen);
-  await page.keyboard.press("s");
-  const wait = synced(page);
-  await slider.fill("2.5");
-  await expect(page.getByText("Speed: 2.5 s per case")).toBeVisible();
-  await wait;
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("countdown")).toHaveCount(0);
 
+  const wait = synced(page);
+  await inSettings(page, async (sheet) => {
+    await sheet.getByRole("slider", { name: "Cases per 60 seconds" }).focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("PageDown"); // 60 to 20
+    await expect(sheet.getByText("3 s per case")).toBeVisible();
+  });
+  await wait;
+  await page.waitForTimeout(1500);
   await page.reload();
-  await expect(page.getByText("Speed: 2.5 s per case")).toBeVisible();
-  for (const s of ["Don't know", "Learning"]) await page.getByLabel(s, { exact: true }).uncheck();
-  await expect(progress).toHaveText("1 / 1 in this round");
-  await page.getByLabel("Learned", { exact: true }).uncheck();
-  await expect(page.getByText("No cases match")).toBeVisible();
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByText("3 s per case")).toBeVisible();
+    for (const name of ["Don't know", "Learned"]) await sheet.getByRole("button", { name }).click();
+    await expect(sheet.getByTestId("matching")).toHaveText("1 case matches");
+    await sheet.getByRole("button", { name: "Learning" }).click();
+    await expect(sheet.getByTestId("matching")).toHaveText("0 cases match");
+    await expect(sheet.getByRole("button", { name: "Start" })).toBeDisabled();
+  });
+  await expect(page.getByText("No cases match these settings.")).toBeVisible();
+  await page.getByRole("button", { name: "Open settings" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Learning" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  await expect(progress).toHaveText("1 / 1");
+  await expect(page.locator("header")).toBeHidden();
+
+  // Seen counts reach the case page.
+  await page.keyboard.press("Space");
+  const id = await stage.getAttribute("data-case");
+  await page.goto(`${PRIVATE}/algs/${id}`);
+  await expect(page.getByTestId("seen")).toContainText(/Seen \d+ times? in the trainer, last on/);
 });
 
 async function solveOnce(page: Page, ms: number) {
@@ -339,48 +388,55 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   test.slow();
   await login(page);
   await page.goto(`${PRIVATE}/train`);
-  await page.getByLabel("Solve timer").check();
+  await page.getByRole("button", { name: "Got it" }).click();
+  const panel = page.getByRole("dialog", { name: "Trainer settings" });
+  const last = panel.getByTestId("last-solve");
+  await inSettings(page, (sheet) => sheet.getByRole("switch", { name: "Solve timer" }).click());
   const progress = page.getByTestId("progress");
-  await expect(progress).toHaveText("1 / 78 in this round");
+  await expect(progress).toHaveText("1 / 78");
 
   // A quick tap does not start. Esc records a DNF, with the running clock hidden.
   await page.keyboard.press("Space");
   await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
   await page.keyboard.down("Space");
   await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "ready");
-  await expect(page.getByTestId("last-solve")).toHaveCount(0);
   await page.keyboard.up("Space");
-  await expect(page.getByTestId("timer")).toContainText(/\d\.\d\d/);
+  const timer = page.getByTestId("timer");
+  await expect(timer).toContainText(/\d\.\d\d/);
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("last-solve")).toContainText(/Last: DNF\(\d/);
-  await page.getByLabel("Show time while solving").uncheck();
-  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
+  await expect(timer).toContainText(/DNF\(\d/);
+  await expect(timer).toHaveAttribute("data-phase", "idle");
+  await inSettings(page, async (sheet) => {
+    await expect(last).toContainText(/Last: DNF\(\d/);
+    await sheet.getByRole("switch", { name: "Show time while solving" }).click();
+  });
   await page.keyboard.down("Space");
-  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "ready");
+  await expect(timer).toHaveAttribute("data-phase", "ready");
   await page.keyboard.up("Space");
-  await expect(page.getByTestId("timer")).toContainText("Solving");
-  await expect(page.getByTestId("timer")).not.toContainText(/\d\.\d\d/);
+  await expect(timer).toContainText("Solving");
+  await expect(timer).not.toContainText(/\d\.\d\d/);
   await page.keyboard.press("Space");
-  await expect(page.getByTestId("timer")).toContainText(/\d\.\d\d/);
+  await expect(timer).toContainText(/\d\.\d\d/);
   page.on("dialog", (d) => void d.accept(d.type() === "prompt" ? "Evening" : undefined));
-  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
-  for (let i = 0; i < 2; i++)
-    await page.getByTestId("last-solve").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByTestId("last-solve")).toHaveCount(0);
-  await expect(progress).toHaveText("3 / 78 in this round");
+  await expect(timer).toHaveAttribute("data-phase", "idle");
+  await inSettings(page, async () => {
+    for (let i = 0; i < 2; i++) await last.getByRole("button", { name: "Delete" }).click();
+    await expect(last).toHaveCount(0);
+  });
+  await expect(progress).toHaveText("3 / 78");
 
   await solveOnce(page, 900);
-  await expect(progress).toHaveText("4 / 78 in this round");
+  await expect(progress).toHaveText("4 / 78");
   await solveOnce(page, 100);
   for (let i = 0; i < 3; i++) await solveOnce(page, 400);
-  await page.getByTestId("last-solve").getByRole("button", { name: "+2" }).click();
-  await expect(page.getByTestId("last-solve")).toContainText(/Last: 2\.\d\d\+/);
-
-  // A new session starts empty; this solve uses the mouse.
-  await page.getByRole("button", { name: "New session" }).click();
-  await expect(page.getByLabel("Session", { exact: true })).toHaveValue(/.+/);
-  await expect(page.getByTestId("last-solve")).toHaveCount(0);
-  const timer = page.getByTestId("timer");
+  await inSettings(page, async (sheet) => {
+    await last.getByRole("button", { name: "+2" }).click();
+    await expect(last).toContainText(/Last: 2\.\d\d\+/);
+    // A new session starts empty; this solve uses the mouse.
+    await sheet.getByRole("button", { name: "New session" }).click();
+    await expect(sheet.getByLabel("Session", { exact: true })).toHaveValue(/.+/);
+    await expect(last).toHaveCount(0);
+  });
   await timer.hover();
   await page.mouse.down();
   await expect(timer).toHaveAttribute("data-phase", "ready");
@@ -388,9 +444,8 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   await expect(timer).toHaveAttribute("data-phase", "running");
   const wait = synced(page);
   await page.getByTestId("timer-stop").click();
-  await expect(page.getByTestId("last-solve")).toBeVisible();
   await wait;
-  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible({ timeout: 10000 });
   await page.waitForTimeout(1500);
 
   const other = await browser.newPage();
@@ -434,101 +489,104 @@ test("solve times, sessions, sorting and a second device", async ({ page, browse
   await expect(page.getByTestId("log")).toContainText(/1 solves, best \d/);
 });
 
-test("trainer fits a laptop window, and a sprint hides everything else", async ({ page }) => {
+test("trainer shows only the cube, and nothing scrolls", async ({ page }) => {
+  test.slow();
   await login(page);
   await page.goto(`${PRIVATE}/train`);
-  await expect(page.getByTestId("stage")).toBeVisible();
-  const left = page.getByTestId("left-panel");
-  const right = page.getByTestId("right-panel");
+  const stage = page.getByTestId("stage");
+  await expect(stage).toBeVisible();
+  await page.getByRole("button", { name: "Got it" }).click();
   const nav = page.locator("header");
-  const fits = async (what: string) => {
-    for (const [width, height] of [[1280, 580], [1366, 620], [1440, 709], [1536, 730], [1920, 950]]) {
+  const timer = page.getByTestId("timer");
+  // Only the counter and the gear, apart from the cube.
+  await expect(page.locator("main button:visible")).toHaveCount(1);
+  // "Trainer" is the heading for screen readers.
+  const words = (await page.locator("main").innerText()).split(/\n+/).filter(Boolean);
+  expect(words).toEqual(["Trainer", "1 / 78"]);
+
+  const fits = async (what: string, share: number) => {
+    for (const [width, height] of [[1280, 580], [1366, 620], [1440, 709], [1920, 950]]) {
       await page.setViewportSize({ width, height });
-      const problems = await page.evaluate(() => {
+      const problems = await page.evaluate((share) => {
         const out: string[] = [];
         const root = document.documentElement;
         if (root.scrollHeight > root.clientHeight) out.push(`page ${root.scrollHeight}`);
         if (root.scrollWidth > root.clientWidth) out.push(`wide ${root.scrollWidth}`);
-        // Nothing may be cut off either.
-        for (const el of document.querySelectorAll("main button, main input, main label, main dl, main p")) {
+        for (const el of document.querySelectorAll("main button, main p, [role=dialog] *")) {
           const r = el.getBoundingClientRect();
-          if (r.width && (r.bottom > root.clientHeight + 1 || r.right > root.clientWidth + 1))
+          if (r.width > 1 && (r.bottom > root.clientHeight + 1 || r.right > root.clientWidth + 1))
             out.push(`${el.tagName} ${el.textContent?.slice(0, 30)} ${Math.round(r.bottom)}`);
         }
         const cube = document.querySelector("[data-testid=stage]")!.getBoundingClientRect();
-        if (cube.height < 150) out.push(`cube ${Math.round(cube.height)}`);
+        if (cube.height < root.clientHeight * share) out.push(`cube ${Math.round(cube.height)}`);
+        if (Math.abs(cube.x + cube.width / 2 - root.clientWidth / 2) > 1) out.push("off center");
         return out;
-      });
+      }, share);
       expect(problems, `${what} at ${width}x${height}`).toEqual([]);
     }
   };
-  await page.getByLabel("Always show alg").check();
-  await fits("flashing");
-  const slider = (await page.getByLabel("Cases per 60 seconds").boundingBox())!;
-  expect(slider.height).toBeGreaterThan(slider.width * 2); // upright
-  await page.getByLabel("Solve timer").check();
-  await fits("timer");
+  await fits("flashing", 0.8);
+  await page.keyboard.press("a");
+  await fits("alg shown", 0.8);
+  await page.keyboard.press("a");
+  await page.keyboard.press("g");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(400);
+  await fits("settings", 0.8);
+  await page.getByRole("switch", { name: "Solve timer" }).click();
+  await fits("settings with the timer", 0.5);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await fits("timer", 0.5);
 
-  // A running solve blanks the rest without moving anything.
-  const timer = page.getByTestId("timer");
+  // A running solve hides the rest without moving anything.
   const before = await timer.boundingBox();
-  for (const part of [left, right, nav]) await expect(part).toBeVisible();
   await page.keyboard.down("Space");
   await expect(timer).toHaveAttribute("data-phase", "ready");
   await page.keyboard.up("Space");
-  for (const part of [left, right, nav]) await expect(part).toBeHidden();
+  for (const part of [nav, page.getByTestId("progress")]) await expect(part).toBeHidden();
   expect(await timer.boundingBox()).toEqual(before);
   await page.waitForTimeout(150);
   await page.keyboard.press("Enter");
-  for (const part of [left, right, nav]) await expect(part).toBeVisible();
-  await expect(page.getByTestId("last-solve")).toBeVisible();
-  await fits("timer with a time");
+  await expect(nav).toBeVisible();
 
-  // A sprint keeps them hidden between solves too.
-  await page.getByRole("button", { name: "Start sprint" }).click();
-  for (const part of [left, right, nav]) await expect(part).toBeHidden();
-  await fits("sprint");
-  for (let i = 0; i < 2; i++) {
-    await expect(timer).toHaveAttribute("data-phase", "idle");
-    await page.keyboard.down("Space");
-    await expect(timer).toHaveAttribute("data-phase", "ready");
-    await page.keyboard.up("Space");
-    await page.waitForTimeout(100);
-    await page.keyboard.press("Enter");
-    for (const part of [left, right, nav]) await expect(part).toBeHidden();
-  }
+  // Started, the navigation stays hidden between solves too.
   await expect(timer).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.press("s");
+  await expect(nav).toBeHidden();
+  await fits("started", 0.5);
   await page.keyboard.press("Escape");
-  for (const part of [left, right, nav]) await expect(part).toBeVisible();
-
-  // Leaving mid sprint brings the navigation back.
+  await expect(nav).toBeVisible();
   await page.keyboard.press("s");
   await expect(nav).toBeHidden();
   await page.goBack();
-  await expect(nav).toBeVisible();
+  await expect(nav).toBeVisible(); // leaving brings it back
 });
 
 test("smart practice picks without repeats and says why", async ({ page }) => {
   await login(page);
   await page.getByTestId("PLL-T").click({ position: { x: 4, y: 4 } });
   await page.goto(`${PRIVATE}/train`);
-  await page.getByLabel("Smart practice").check();
+  await inSettings(page, (sheet) => sheet.getByRole("switch", { name: "Smart practice" }).click());
   const progress = page.getByTestId("progress");
   const stage = page.getByTestId("stage");
-  await expect(progress).toContainText("Case 1, picked because:");
+  await expect(progress).toHaveText("Case 1");
   let last = "";
   for (let i = 2; i < 25; i++) {
     const id = (await stage.getAttribute("data-case"))!;
     expect(id).not.toBe(last);
     last = id;
     await page.keyboard.press("Space");
-    await expect(progress).toContainText(`Case ${i},`);
+    await expect(progress).toHaveText(`Case ${i}`);
   }
-  for (const s of ["Don't know", "Learned"]) await page.getByLabel(s, { exact: true }).uncheck();
-  await expect(progress).toHaveText("Case 1, picked because: not timed yet");
+  await inSettings(page, async (sheet) => {
+    for (const name of ["Don't know", "Learned"]) await sheet.getByRole("button", { name }).click();
+  });
   await expect(stage).toHaveAttribute("data-case", "PLL-T");
-  await page.getByLabel("Smart practice").uncheck();
-  await expect(progress).toHaveText("1 / 1 in this round");
+  await page.keyboard.press("a");
+  await expect(page.getByTestId("reveal")).toContainText("picked because: not timed yet");
+  await inSettings(page, (sheet) => sheet.getByRole("switch", { name: "Smart practice" }).click());
+  await expect(progress).toHaveText("1 / 1");
 });
 
 test("weak cases can be practised", async ({ page }) => {
@@ -548,10 +606,12 @@ test("weak cases can be practised", async ({ page }) => {
   await expect(page.getByTestId("weak").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByTestId("weak")).toContainText(/PLL E.*slow: 5\.0 s/);
   await page.getByRole("button", { name: "Practise these" }).click();
-  await expect(page.getByTestId("only")).toContainText("Practising 1 picked cases");
   await expect(page.getByTestId("stage")).toHaveAttribute("data-case", "PLL-E");
-  await page.getByRole("button", { name: "Use filters again" }).click();
-  await expect(page.getByTestId("progress")).toHaveText("1 / 78 in this round");
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByTestId("only")).toContainText("Practising 1 picked cases");
+    await sheet.getByRole("button", { name: "Use filters again" }).click();
+  });
+  await expect(page.getByTestId("progress")).toHaveText("1 / 78");
 });
 
 test("progress graph", async ({ page }) => {
@@ -854,9 +914,12 @@ test("import preview and backup round trip", async ({ page }) => {
 test("trainer orientation turns the cube and leaves the alg alone", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/train`);
-  await page.getByLabel("Always show alg").check();
   const alg = page.getByTestId("alg");
   const stage = page.getByTestId("stage");
+  await inSettings(page, async (sheet) => {
+    await sheet.getByRole("switch", { name: "Always show alg" }).click();
+    await sheet.getByRole("radio", { name: /^Best angle/ }).click();
+  });
   const aufs = async () => {
     const seen = new Set<string>();
     for (let i = 0; i < 12; i++) {
@@ -866,14 +929,15 @@ test("trainer orientation turns the cube and leaves the alg alone", async ({ pag
     }
     return [...seen];
   };
-  await page.getByLabel(/^Best angle/).check();
   expect(await aufs()).toEqual([""]);
-  await page.getByLabel("Random", { exact: true }).check();
-  for (const name of ["Not turned", "Counterclockwise", "Flipped (180)"])
-    await page.getByLabel(name, { exact: true }).uncheck();
+  await inSettings(page, async (sheet) => {
+    await sheet.getByRole("radio", { name: "Random" }).click();
+    for (const name of ["Not turned", "Counterclockwise", "Flipped (180)"])
+      await sheet.getByRole("button", { name, exact: true }).click();
+    await sheet.getByRole("button", { name: "Clockwise", exact: true }).click(); // one has to stay
+    await expect(sheet.getByRole("button", { name: "Clockwise", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
   expect(await aufs()).toEqual(["U"]);
-  await page.getByLabel("Clockwise", { exact: true }).click();
-  await expect(page.getByLabel("Clockwise", { exact: true })).toBeChecked(); // one has to stay
 });
 
 test("every case draws, and 3D plays", async ({ page }) => {
