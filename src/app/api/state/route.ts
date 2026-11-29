@@ -3,7 +3,7 @@ import { COOKIE, publicRead, validSession } from "@/lib/auth";
 import { readState, storageConfigured, writeState } from "@/lib/redis";
 import { emptyState, mergeStates, parseState, type AppState } from "@/lib/state";
 
-// Vercel itself refuses bodies over 4.5 MB. This is roughly 30,000 solves.
+// Vercel itself refuses bodies over 4.5 MB. This is at least 15,000 solves.
 const MAX_BYTES = 4_000_000;
 
 // proxy.ts already gates these; checking again means a proxy mistake cannot expose data.

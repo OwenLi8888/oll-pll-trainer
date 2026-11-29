@@ -102,6 +102,18 @@ describe("saved times", () => {
     expect(Object.keys(s.sessions)).toEqual(["ok"]);
     expect(s.solves).toEqual({ ok: solve({ penalty: "+2" }) });
   });
+  it("keeps modes, scrambles and splits, and drops ones that make no sense", () => {
+    const read = (raw: object) =>
+      parseState({ version: 1, cases: {}, solves: { a: { ...solve(), ...raw } } }).solves.a;
+    const full = { mode: "333", caseId: "", scramble: "R U2 F'", splits: [1, 2, 3, 4] };
+    expect(read(full)).toMatchObject(full);
+    expect(read({ ...full, caseId: "PLL-T" }).caseId).toBe("");
+    expect(read({ mode: "pll", caseId: "nope" })).toBeUndefined();
+    expect(read({ mode: "pll", splits: [1] }).splits).toBeUndefined();
+    expect(read({ ...full, splits: [1, 2, 3, 4, 5] }).splits).toBeUndefined();
+    expect(read({ ...full, scramble: "<b>" }).scramble).toBeUndefined();
+    expect(read({ mode: "toString" })).toEqual(solve());
+  });
   it("puts solves of a deleted session under the default", () => {
     const state = {
       ...withSolves({ a: solve({ sessionId: "gone" }) }),

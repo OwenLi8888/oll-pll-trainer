@@ -8,6 +8,7 @@ import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SortTable, type Column } from "@/components/SortTable";
 import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { ALL_MODES, MODES, type Mode } from "@/lib/modes";
 import { weakest } from "@/lib/practice";
 import { activeAlg, type TimedSolve } from "@/lib/state";
 import { editCases, saveTrainer, useStore } from "@/lib/store";
@@ -19,6 +20,7 @@ import {
   meanOf,
   resultOf,
   rolling,
+  solveMode,
   summarize,
   type Result,
   type Summary,
@@ -28,6 +30,7 @@ import { STATUSES, type Case, type Status } from "@/lib/types";
 const TABS = ["Solves", "By case", "By session", "Graph", "Weak cases"] as const;
 type Tab = (typeof TABS)[number];
 
+// `c` is only used in modes where every solve has a case.
 type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
 type CaseRow = { c: Case; stats: Summary };
 type SessionRow = { id: string; name: string; stats: Summary };
@@ -66,9 +69,19 @@ function groupSolves(solves: TimedSolve[], key: (s: TimedSolve) => string) {
 export default function TimesPage() {
   const { cases, solves, sessions, canWrite, sync, trainerSettings } = useStore();
   const [picked, setPicked] = useState<string | null>(null);
+  const [pickedMode, setPickedMode] = useState<Mode | null>(null);
   const [filter, setFilter] = useState("all"); // "all", "OLL", "PLL" or a case id
   const [status, setStatus] = useState<Status | "all">("all");
-  const [tab, setTab] = useState<Tab>("Solves");
+  const [pickedTab, setTab] = useState<Tab>("Solves");
+
+  // Different kinds of solve are never mixed. Starts on whatever was timed last.
+  const last = solves.at(-1);
+  const mode = pickedMode ?? (last ? solveMode(last) : "drill");
+  const ofCase = MODES[mode].set !== undefined;
+  const tabs = TABS.filter(
+    (t) => (t !== "By case" || ofCase) && (t !== "Weak cases" || mode === "drill"),
+  );
+  const tab = tabs.includes(pickedTab) ? pickedTab : "Solves";
 
   const wanted = picked ?? trainerSettings.sessionId;
   const session = wanted === "all" || sessions.some((s) => s.id === wanted) ? wanted : "all";
@@ -78,13 +91,15 @@ export default function TimesPage() {
   const matching = useMemo(
     () =>
       solves.filter((s) => {
-        const c = byId.get(s.caseId)!;
+        if (solveMode(s) !== mode) return false;
+        const c = byId.get(s.caseId);
+        if (!c) return true; // not a solve of one case, so the case filters do not apply
         return (
           (filter === "all" || c.set === filter || c.id === filter) &&
           (status === "all" || c.status === status)
         );
       }),
-    [solves, byId, filter, status],
+    [solves, byId, filter, status, mode],
   );
   const shown = useMemo(
     () => (session === "all" ? matching : matching.filter((s) => s.sessionId === session)),
@@ -150,8 +165,12 @@ export default function TimesPage() {
       timeColumn("mo3", (r) => r.mo3),
       timeColumn("ao5", (r) => r.ao5),
       timeColumn("ao12", (r) => r.ao12),
-      { name: "Case", value: (r) => r.c.id, cell: (r) => caseLink(r.c) },
-      statusColumn<SolveRow>(),
+      ...(ofCase
+        ? [
+            { name: "Case", value: (r: SolveRow) => r.c.id, cell: (r: SolveRow) => caseLink(r.c) },
+            statusColumn<SolveRow>(),
+          ]
+        : []),
       {
         name: "Date",
         value: (r) => r.solve.at,
@@ -161,6 +180,14 @@ export default function TimesPage() {
       ...(canWrite
         ? [{ name: "Edit", cell: (r: SolveRow) => <SolveActions solve={r.solve} /> }]
         : []),
+      ...(mode === "drill"
+        ? []
+        : [
+            {
+              name: "Scramble",
+              cell: (r: SolveRow) => <span className="alg">{r.solve.scramble ?? ""}</span>,
+            },
+          ]),
     ];
     const caseColumns: Column<CaseRow>[] = [
       { name: "Case", value: (r) => r.c.id, cell: (r) => caseLink(r.c) },
@@ -175,7 +202,7 @@ export default function TimesPage() {
       ...summaryColumns<SessionRow>(),
     ];
     return { solveColumns, caseColumns, sessionColumns };
-  }, [canWrite]);
+  }, [canWrite, mode, ofCase]);
 
   if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
   return (
@@ -184,39 +211,55 @@ export default function TimesPage() {
       <div className="flex flex-wrap gap-2">
         <SessionPicker value={session} onChange={setPicked} allowAll />
         <select
-          aria-label="Cases"
+          aria-label="Kind of solve"
           className="field w-auto"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          value={mode}
+          onChange={(e) => setPickedMode(e.target.value as Mode)}
         >
-          <option value="all">All cases</option>
-          <option value="OLL">All OLL</option>
-          <option value="PLL">All PLL</option>
-          {cases.map((c) => (
-            <option key={c.id} value={c.id}>
-              {caseName(c)}
+          {ALL_MODES.map((m) => (
+            <option key={m} value={m}>
+              {MODES[m].name}
             </option>
           ))}
         </select>
-        <select
-          aria-label="Status filter"
-          className="field w-auto"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as Status | "all")}
-        >
-          <option value="all">Any status</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
+        {ofCase && (
+          <>
+            <select
+              aria-label="Cases"
+              className="field w-auto"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="all">All cases</option>
+              <option value="OLL">All OLL</option>
+              <option value="PLL">All PLL</option>
+              {cases.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {caseName(c)}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Status filter"
+              className="field w-auto"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as Status | "all")}
+            >
+              <option value="all">Any status</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       <Stats results={results} />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="View">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t}
             className={`btn ${t === tab ? "btn-primary" : ""}`}
@@ -235,11 +278,7 @@ export default function TimesPage() {
         </section>
       ) : tab !== "By session" && shown.length === 0 ? (
         <p className="text-muted">
-          No times here yet. Turn on the solve timer on the{" "}
-          <Link href="/train" className="underline">
-            Train
-          </Link>{" "}
-          page to record some.
+          No times here yet.
         </p>
       ) : tab === "Solves" ? (
         <SortTable

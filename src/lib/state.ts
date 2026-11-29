@@ -1,4 +1,5 @@
 import seedJson from "../../data/seed.json";
+import { isMode, MODES } from "./modes";
 import {
   DEFAULT_SESSION,
   MAX_SOLVE_MS,
@@ -171,10 +172,28 @@ export function parseState(input: unknown): AppState {
     for (const [id, raw] of Object.entries(input.solves)) {
       if (!validId(id) || !isObject(raw)) continue;
       const { caseId, sessionId, ms } = raw;
-      if (typeof caseId !== "string" || !SEED_IDS.has(caseId)) continue;
+      const mode = isMode(raw.mode) ? raw.mode : "drill";
+      const ofCase = MODES[mode].set !== undefined;
+      if (ofCase && (typeof caseId !== "string" || !SEED_IDS.has(caseId))) continue;
       if (typeof sessionId !== "string" || !validId(sessionId)) continue;
       if (typeof ms !== "number" || !(ms >= 0 && ms <= MAX_SOLVE_MS)) continue;
-      const solve: Solve = { caseId, sessionId, ms: Math.round(ms), at: cleanTime(raw.at) };
+      const solve: Solve = {
+        caseId: ofCase ? (caseId as string) : "",
+        sessionId,
+        ms: Math.round(ms),
+        at: cleanTime(raw.at),
+      };
+      if (mode !== "drill") solve.mode = mode;
+      if (typeof raw.scramble === "string" && /^[UDLRFB2' ]{1,200}$/.test(raw.scramble))
+        solve.scramble = raw.scramble;
+      const { splits } = raw;
+      if (
+        Array.isArray(splits) &&
+        splits.length > 0 &&
+        splits.length <= MODES[mode].stages.length &&
+        splits.every((t) => typeof t === "number" && t >= 0 && t <= MAX_SOLVE_MS)
+      )
+        solve.splits = splits.map(Math.round);
       if (raw.penalty === "+2" || raw.penalty === "DNF") solve.penalty = raw.penalty;
       if (raw.editedAt !== undefined) solve.editedAt = cleanTime(raw.editedAt);
       if (raw.deleted === true) solve.deleted = true;

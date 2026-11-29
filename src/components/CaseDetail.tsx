@@ -10,7 +10,7 @@ import { ProgressChart } from "@/components/ProgressChart";
 import { SolveActions } from "@/components/SolveActions";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
-import { formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
+import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
 import type { Case } from "@/lib/types";
 
 export function CaseDetail({ id }: { id: string }) {
@@ -176,10 +176,10 @@ function Algs({ c, canWrite }: { c: Case; canWrite: boolean }) {
 
 const LOG_SIZE = 20;
 
-/** Times recorded on this case, newest first, across every session. */
+/** Trainer times on this case, newest first, across every session. */
 function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
   const { solves, sessions } = useStore();
-  const mine = useMemo(() => solves.filter((s) => s.caseId === c.id), [solves, c.id]);
+  const mine = useMemo(() => solves.filter((s) => s.caseId === c.id && solveMode(s) === "drill"), [solves, c.id]);
   const stats = useMemo(() => summarize(mine.map(resultOf)), [mine]);
   const name = (id: string) => sessions.find((s) => s.id === id)?.name;
   return (

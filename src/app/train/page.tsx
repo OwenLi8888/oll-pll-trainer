@@ -11,7 +11,7 @@ import { aufOf, type Auf } from "@/lib/cube";
 import { needs, pickCase } from "@/lib/practice";
 import { activeAlg, SEED, type TimedSolve } from "@/lib/state";
 import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
-import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
+import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
 import {
   casesPerMinute,
   groupKey,
@@ -34,6 +34,7 @@ const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
   const { cases, solves, trainerSettings: settings, canWrite, sync } = useStore();
+  const drills = useMemo(() => solves.filter((s) => solveMode(s) === "drill"), [solves]);
   if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
   // Any pool change starts a fresh round; status edits made while training do not.
   const poolKey = JSON.stringify([
@@ -90,7 +91,7 @@ export default function TrainPage() {
       <Session
         key={poolKey}
         cases={cases}
-        solves={solves}
+        solves={drills}
         settings={settings}
         canWrite={canWrite}
       />
@@ -295,7 +296,7 @@ function TimerPanel({
     ? settings.sessionId
     : DEFAULT_SESSION;
   const inSession = useMemo(
-    () => solves.filter((s) => s.sessionId === sessionId),
+    () => solves.filter((s) => s.sessionId === sessionId && solveMode(s) === "drill"),
     [solves, sessionId],
   );
   const stats = useMemo(() => summarize(inSession.map(resultOf)), [inSession]);

@@ -408,6 +408,38 @@ test("progress graph", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("kinds of solve are kept apart on the times page", async ({ page }) => {
+  await login(page);
+  const at = (i: number) => new Date(Date.now() - (9 - i) * 60000).toISOString();
+  const base = { sessionId: "default" };
+  await page.request.put(`${PRIVATE}/api/state`, {
+    data: {
+      version: 1,
+      cases: {},
+      solves: {
+        a: { ...base, caseId: "PLL-T", ms: 1000, at: at(1) },
+        b: { ...base, caseId: "", mode: "cross", ms: 2000, at: at(2), scramble: "R U F" },
+        c: { ...base, caseId: "", mode: "333", ms: 15000, at: at(3), scramble: "R U2 F'" },
+        d: { ...base, caseId: "", mode: "333", ms: 14000, at: at(4), scramble: "L D2" },
+      },
+    },
+  });
+  await page.goto(`${PRIVATE}/times`);
+  const total = page.getByTestId("total-Solves");
+  const kind = page.getByLabel("Kind of solve");
+  await expect(kind).toHaveValue("333");
+  await expect(total).toHaveText("2");
+  await expect(page.getByTestId("stat-single")).toContainText("14.00");
+  await expect(page.getByRole("table", { name: "Solves" })).toContainText("R U2 F'");
+  await expect(page.getByRole("button", { name: "By case" })).toHaveCount(0);
+  await kind.selectOption("Cross");
+  await expect(total).toHaveText("1");
+  await kind.selectOption("Trainer cases");
+  await expect(total).toHaveText("1");
+  await expect(page.getByRole("button", { name: "By case" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Solves" })).toContainText("PLL T");
+});
+
 test("import preview and backup round trip", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/import`);

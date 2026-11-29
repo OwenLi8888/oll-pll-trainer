@@ -1,12 +1,17 @@
 /* Solve times and the statistics on them, using the usual speedcubing (WCA style) rules. */
 
+import type { Mode } from "./modes";
+
 export type Penalty = "+2" | "DNF";
 
 export type Solve = {
-  caseId: string;
+  caseId: string; // "" for modes that are not of one case
   sessionId: string;
   ms: number; // raw time, before any penalty
   penalty?: Penalty;
+  mode?: Mode; // missing means a trainer drill
+  scramble?: string;
+  splits?: number[]; // ms spent on each stage, in order; may stop short on a DNF
   at: string;
   editedAt?: string;
   deleted?: true; // kept as a marker so a delete reaches every device
@@ -22,6 +27,7 @@ export const validId = (id: string) => ID.test(id);
 export const newId = () =>
   Date.now().toString(36) + Math.floor(Math.random() * 36 ** 4).toString(36);
 
+export const solveMode = (s: Pick<Solve, "mode">): Mode => s.mode ?? "drill";
 export const solveStamp = (s: Solve) => s.editedAt ?? s.at;
 
 /** Infinity means DNF. null means there are not enough solves. */
