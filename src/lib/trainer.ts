@@ -1,3 +1,4 @@
+import { DEFAULT_SESSION, validId } from "./times";
 import { STATUSES, type Case, type CaseSet, type Status } from "./types";
 
 export type TrainerSettings = {
@@ -9,6 +10,8 @@ export type TrainerSettings = {
   randomAuf: boolean;
   showAlg: boolean;
   view: "3D" | "2D";
+  timer: boolean; // time each solve instead of only flashing cases
+  sessionId: string; // where new times are recorded
 };
 
 export const DEFAULT_SETTINGS: TrainerSettings = {
@@ -20,6 +23,8 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   randomAuf: true,
   showAlg: false,
   view: "3D",
+  timer: false,
+  sessionId: DEFAULT_SESSION,
 };
 
 export const MIN_SECONDS = 1;
@@ -45,6 +50,9 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     randomAuf: bool(raw.randomAuf, d.randomAuf),
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
+    timer: bool(raw.timer, d.timer),
+    sessionId:
+      typeof raw.sessionId === "string" && validId(raw.sessionId) ? raw.sessionId : d.sessionId,
   };
 }
 

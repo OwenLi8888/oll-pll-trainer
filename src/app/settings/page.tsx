@@ -26,9 +26,10 @@ export default function SettingsPage() {
     try {
       const backup = parseState(JSON.parse(await file.text()));
       const n = Object.keys(backup.cases).length;
-      if (window.confirm(`Replace all your current edits with this backup (${n} edited cases)?`)) {
+      const t = Object.values(backup.solves).filter((s) => !s.deleted).length;
+      if (window.confirm(`Replace all your current edits with this backup (${n} edited cases) and add its ${t} times?`)) {
         importBackup(backup);
-        setMessage(`Restored ${n} edited cases.`);
+        setMessage(`Restored ${n} edited cases and ${t} times.`);
       }
     } catch {
       setMessage("That file is not a trainer backup.");
@@ -42,8 +43,8 @@ export default function SettingsPage() {
       <section className="panel flex flex-col gap-3">
         <h2 className="font-semibold">Backup</h2>
         <p className="text-sm text-muted">
-          A backup holds your statuses, algs, names, notes and trainer settings. Keep it out of any
-          public folder.
+          A backup holds your statuses, algs, names, notes, times, sessions and trainer settings.
+          Importing one adds its times and keeps the ones you have. Keep it out of any public folder.
         </p>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={exportBackup}>

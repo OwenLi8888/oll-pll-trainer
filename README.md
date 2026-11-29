@@ -1,7 +1,8 @@
 # OLL/PLL Trainer
 
 A personal app for learning CFOP last layer algorithms on a 3x3. It tracks all 57 OLL and 21 PLL
-cases (picture, alg, status, notes) and drills them by flashing cases to solve on a physical cube.
+cases (picture, alg, status, notes), drills them by flashing cases to solve on a physical cube, and
+times the solves with per-session statistics.
 
 Next.js, TypeScript, Tailwind, cubing.js and Upstash Redis, deployed on Vercel.
 
@@ -71,7 +72,7 @@ Scoping the variables is the safer choice, because it holds even if a preview li
 - Anything except `true` (the default): the passcode gates the whole site. Visitors see only the
   login page and `GET /api/state` returns 401.
 - `true`: anyone can view the library and trainer read-only. **This includes your statuses, algs,
-  names and notes.** Writes, import and settings still need the passcode.
+  names, notes and times.** Writes, import and settings still need the passcode.
 
 The rule lives in `src/proxy.ts` (Next.js 16 renamed middleware to proxy) and covers pages and API
 routes together; the API checks again itself. Built JavaScript files are always reachable, but they
@@ -80,10 +81,21 @@ only hold code and JPerm's public data.
 Login uses a constant-time check, allows 5 attempts per IP every 15 minutes, and sets a signed,
 httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not to index the site.
 
+## Times
+
+Turn on **Solve timer** on the Train page. Hold space (or the timer box) until it turns green, let go
+to start, and press any key or tap anywhere to stop. Each time is saved with its case and session.
+
+The Times page lists every solve with +2, DNF and delete, shows current and best single, mo3, ao5,
+ao12, ao50 and ao100 plus the mean, and sorts by any column. Filter by session, case or status, or
+compare totals by case and by session. Averages drop the best and worst 5% (at least one each). In
+the By case and By session tables, average means ao5 and best mean is the best mo3.
+
 ## Your data
 
 JPerm's data (`data/seed.json`) is static. Your edits are a separate overlay: saved in the browser
-at once, synced to one Redis key about a second later, newest edit per case wins. Re-scraping never
+at once, synced to one Redis key about a second later, newest edit per case
+and per solve wins. Re-scraping never
 touches them. Settings, Export backup downloads to your browser only. Files named `*.backup.json`
 and anything in `backups/` are ignored by git and blocked by the pre-commit hook.
 

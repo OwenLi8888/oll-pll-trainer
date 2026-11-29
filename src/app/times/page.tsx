@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { SessionPicker } from "@/components/SessionPicker";
+import { SolveActions } from "@/components/SolveActions";
+import { SortTable, type Column } from "@/components/SortTable";
+import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { activeAlg, type TimedSolve } from "@/lib/state";
+import { editCases, useStore } from "@/lib/store";
+import {
+  averages,
+  averageOf,
+  formatResult,
+  formatSolve,
+  meanOf,
+  resultOf,
+  rolling,
+  summarize,
+  type Result,
+  type Summary,
+} from "@/lib/times";
+import { STATUSES, type Case, type Status } from "@/lib/types";
+
+type Tab = "Solves" | "By case" | "By session";
+const TABS: Tab[] = ["Solves", "By case", "By session"];
+
+type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
+type CaseRow = { c: Case; stats: Summary };
+type SessionRow = { id: string; name: string; stats: Summary };
+
+/** Columns shared by the "By case" and "By session" tables. */
+const summaryColumns = <T extends { stats: Summary }>(): Column<T>[] =>
+  (
+    [
+      ["Best", "best"],
+      ["Best average", "bestAo5"],
+      ["Current average", "currentAo5"],
+      ["Mean", "mean"],
+      ["Best mean", "bestMo3"],
+      ["Last", "last"],
+    ] as const
+  ).map(([name, key]) => ({
+    name,
+    value: (r) => r.stats[key],
+    cell: (r) => formatResult(r.stats[key]),
+  }));
+
+/** "OLL 32", "PLL T". */
+const caseName = (c: Case) =>
+  c.displayName.startsWith(c.set) ? c.displayName : `${c.set} ${c.displayName}`;
+
+function groupSolves(solves: TimedSolve[], key: (s: TimedSolve) => string) {
+  const groups = new Map<string, number[]>();
+  for (const s of solves) {
+    const list = groups.get(key(s));
+    if (list) list.push(resultOf(s));
+    else groups.set(key(s), [resultOf(s)]);
+  }
+  return groups;
+}
+
+export default function TimesPage() {
+  const { cases, solves, sessions, canWrite, sync, trainerSettings } = useStore();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all"); // "all", "OLL", "PLL" or a case id
+  const [status, setStatus] = useState<Status | "all">("all");
+  const [tab, setTab] = useState<Tab>("Solves");
+
+  const wanted = picked ?? trainerSettings.sessionId;
+  const session = wanted === "all" || sessions.some((s) => s.id === wanted) ? wanted : "all";
+  const byId = useMemo(() => new Map(cases.map((c) => [c.id, c])), [cases]);
+
+  // Everything except the session filter, so "By session" can compare them all.
+  const matching = useMemo(
+    () =>
+      solves.filter((s) => {
+        const c = byId.get(s.caseId)!;
+        return (
+          (filter === "all" || c.set === filter || c.id === filter) &&
+          (status === "all" || c.status === status)
+        );
+      }),
+    [solves, byId, filter, status],
+  );
+  const shown = useMemo(
+    () => (session === "all" ? matching : matching.filter((s) => s.sessionId === session)),
+    [matching, session],
+  );
+  const results = useMemo(() => shown.map(resultOf), [shown]);
+
+  const solveRows = useMemo<SolveRow[]>(() => {
+    const mo3 = rolling(results, 3, meanOf);
+    const ao5 = rolling(results, 5, averageOf);
+    const ao12 = rolling(results, 12, averageOf);
+    return shown.map((solve, i) => ({
+      n: i + 1,
+      solve,
+      c: byId.get(solve.caseId)!,
+      mo3: mo3[i],
+      ao5: ao5[i],
+      ao12: ao12[i],
+    }));
+  }, [shown, results, byId]);
+  const caseRows = useMemo<CaseRow[]>(
+    () =>
+      [...groupSolves(shown, (s) => s.caseId)].map(([id, xs]) => ({
+        c: byId.get(id)!,
+        stats: summarize(xs),
+      })),
+    [shown, byId],
+  );
+  const sessionRows = useMemo<SessionRow[]>(() => {
+    const groups = groupSolves(matching, (s) => s.sessionId);
+    return sessions.map((s) => ({ ...s, stats: summarize(groups.get(s.id) ?? []) }));
+  }, [matching, sessions]);
+
+  const columns = useMemo(() => {
+    const caseLink = (c: Case) => (
+      <Link href={`/algs/${c.id}`} prefetch={false} className="underline">
+        {caseName(c)}
+      </Link>
+    );
+    const statusColumn = <T extends { c: Case }>(): Column<T> => ({
+      name: "Status",
+      value: (r) => STATUSES.indexOf(r.c.status),
+      cell: (r) => (
+        <StatusChip
+          status={r.c.status}
+          name={r.c.displayName}
+          onChange={canWrite ? (next) => editCases([r.c.id], { status: next }) : undefined}
+        />
+      ),
+    });
+    const timeColumn = (name: string, get: (r: SolveRow) => Result): Column<SolveRow> => ({
+      name,
+      value: get,
+      cell: (r) => formatResult(get(r)),
+    });
+    const solveColumns: Column<SolveRow>[] = [
+      { name: "#", value: (r) => r.n, cell: (r) => r.n },
+      {
+        name: "Time",
+        value: (r) => resultOf(r.solve),
+        cell: (r) => <strong>{formatSolve(r.solve)}</strong>,
+      },
+      timeColumn("mo3", (r) => r.mo3),
+      timeColumn("ao5", (r) => r.ao5),
+      timeColumn("ao12", (r) => r.ao12),
+      { name: "Case", value: (r) => r.c.id, cell: (r) => caseLink(r.c) },
+      statusColumn<SolveRow>(),
+      {
+        name: "Date",
+        value: (r) => r.solve.at,
+        cell: (r) =>
+          new Date(r.solve.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }),
+      },
+      ...(canWrite
+        ? [{ name: "Edit", cell: (r: SolveRow) => <SolveActions solve={r.solve} /> }]
+        : []),
+    ];
+    const caseColumns: Column<CaseRow>[] = [
+      { name: "Case", value: (r) => r.c.id, cell: (r) => caseLink(r.c) },
+      statusColumn<CaseRow>(),
+      { name: "Solves", value: (r) => r.stats.count, cell: (r) => r.stats.count },
+      ...summaryColumns<CaseRow>(),
+      { name: "Alg", cell: (r) => <span className="alg">{activeAlg(r.c)}</span> },
+    ];
+    const sessionColumns: Column<SessionRow>[] = [
+      { name: "Session", value: (r) => r.name, cell: (r) => r.name },
+      { name: "Solves", value: (r) => r.stats.count, cell: (r) => r.stats.count },
+      ...summaryColumns<SessionRow>(),
+    ];
+    return { solveColumns, caseColumns, sessionColumns };
+  }, [canWrite]);
+
+  if (sync === "loading") return <main className="p-4 text-muted">Loading</main>;
+  return (
+    <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+      <h1 className="text-2xl font-semibold">Times</h1>
+      <div className="flex flex-wrap gap-2">
+        <SessionPicker value={session} onChange={setPicked} allowAll />
+        <select
+          aria-label="Cases"
+          className="field w-auto"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="all">All cases</option>
+          <option value="OLL">All OLL</option>
+          <option value="PLL">All PLL</option>
+          {cases.map((c) => (
+            <option key={c.id} value={c.id}>
+              {caseName(c)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Status filter"
+          className="field w-auto"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as Status | "all")}
+        >
+          <option value="all">Any status</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <Stats results={results} />
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="View">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            className={`btn ${t === tab ? "btn-primary" : ""}`}
+            aria-pressed={t === tab}
+            onClick={() => setTab(t)}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab !== "By session" && shown.length === 0 ? (
+        <p className="text-muted">
+          No times here yet. Turn on the solve timer on the{" "}
+          <Link href="/train" className="underline">
+            Train
+          </Link>{" "}
+          page to record some.
+        </p>
+      ) : tab === "Solves" ? (
+        <SortTable
+          key="solves"
+          label="Solves"
+          rows={solveRows}
+          columns={columns.solveColumns}
+          rowKey={(r) => r.solve.id}
+          initial="#"
+          initialDescending
+        />
+      ) : tab === "By case" ? (
+        <SortTable
+          key="cases"
+          label="Cases"
+          rows={caseRows}
+          columns={columns.caseColumns}
+          rowKey={(r) => r.c.id}
+          initial="Best"
+        />
+      ) : (
+        <SortTable
+          key="sessions"
+          label="Sessions"
+          rows={sessionRows}
+          columns={columns.sessionColumns}
+          rowKey={(r) => r.id}
+          initial="Best"
+        />
+      )}
+    </main>
+  );
+}
+
+function Stats({ results }: { results: number[] }) {
+  const rows = useMemo(() => averages(results), [results]);
+  const s = useMemo(() => summarize(results), [results]);
+  const totals: [string, string][] = [
+    ["Solves", s.solved === s.count ? String(s.count) : `${s.solved} / ${s.count}`],
+    ["Mean", formatResult(s.mean)],
+    ["Best mean (mo3)", formatResult(s.bestMo3)],
+    ["Deviation", formatResult(s.deviation)],
+    ["Worst", formatResult(s.worst)],
+  ];
+  return (
+    <section className="panel grid gap-4 md:grid-cols-2" data-testid="stats">
+      <table className="text-sm tabular-nums" aria-label="Averages">
+        <thead>
+          <tr className="border-b border-line text-left">
+            <th className="py-1 font-medium">Type</th>
+            <th className="py-1 font-medium">Current</th>
+            <th className="py-1 font-medium">Best</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} data-testid={`stat-${r.name}`}>
+              <td className="py-1">{r.name}</td>
+              <td className="py-1">{formatResult(r.current)}</td>
+              <td className="py-1 font-semibold">{formatResult(r.best)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="grid grid-cols-2 content-start gap-y-1 text-sm tabular-nums">
+        {totals.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="text-muted">{name}</dt>
+            <dd data-testid={`total-${name}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

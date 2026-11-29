@@ -21,7 +21,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("private site shows only login", async ({ page, request }) => {
-  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/import", "/settings", "/nope"]) {
+  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/times", "/import", "/settings", "/nope"]) {
     const res = await request.get(PRIVATE + path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(307);
     expect(res.headers().location).toContain("/login");
@@ -150,6 +150,98 @@ test("trainer filters, shortcuts, timer and saved settings", async ({ page }) =>
   await expect(page.getByText("No cases match")).toBeVisible();
 });
 
+async function solveOnce(page: Page, ms: number) {
+  const timer = page.getByTestId("timer");
+  await expect(timer).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.down("Space");
+  await expect(timer).toHaveAttribute("data-phase", "ready");
+  await page.keyboard.up("Space");
+  await expect(timer).toHaveAttribute("data-phase", "running");
+  await page.waitForTimeout(ms);
+  await page.keyboard.press("a"); // any key stops, and must not also reveal the alg
+  await expect(page.getByTestId("alg")).toHaveCount(0);
+}
+
+test("solve times, sessions, sorting and a second device", async ({ page, browser }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  await page.getByLabel("Solve timer").check();
+  const progress = page.getByTestId("progress");
+  await expect(progress).toHaveText("1 / 78 in this round");
+
+  // A quick tap does not start, and Esc cancels without recording.
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.down("Space");
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "ready");
+  await page.keyboard.up("Space");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("last-solve")).toHaveCount(0);
+
+  await solveOnce(page, 900);
+  await expect(progress).toHaveText("2 / 78 in this round");
+  await solveOnce(page, 100);
+  for (let i = 0; i < 3; i++) await solveOnce(page, 400);
+  await page.getByTestId("last-solve").getByRole("button", { name: "+2" }).click();
+  await expect(page.getByTestId("last-solve")).toContainText(/Last: 2\.\d\d\+/);
+
+  // A new session starts empty; this solve uses the mouse.
+  page.on("dialog", (d) => void d.accept(d.type() === "prompt" ? "Evening" : undefined));
+  await page.getByRole("button", { name: "New session" }).click();
+  await expect(page.getByLabel("Session", { exact: true })).toHaveValue(/.+/);
+  await expect(page.getByTestId("last-solve")).toHaveCount(0);
+  const timer = page.getByTestId("timer");
+  await timer.hover();
+  await page.mouse.down();
+  await expect(timer).toHaveAttribute("data-phase", "ready");
+  await page.mouse.up();
+  await expect(timer).toHaveAttribute("data-phase", "running");
+  const wait = synced(page);
+  await page.getByTestId("timer-stop").click();
+  await expect(page.getByTestId("last-solve")).toBeVisible();
+  await wait;
+  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  const other = await browser.newPage();
+  other.on("dialog", (d) => void d.accept());
+  await login(other);
+  await other.goto(`${PRIVATE}/times`);
+  await expect(other.getByTestId("total-Solves")).toHaveText("1");
+  const session = other.getByLabel("Session", { exact: true });
+  await session.selectOption("All sessions");
+  await expect(other.getByTestId("total-Solves")).toHaveText("6");
+  await session.selectOption("Session 1");
+  await expect(other.getByTestId("total-Solves")).toHaveText("5");
+  await expect(other.getByTestId("stat-ao5")).not.toContainText("-");
+
+  const times = async () =>
+    (await other.locator("tbody tr td:nth-child(2) strong").allTextContents()).map(parseFloat);
+  await other.getByLabel("Sort by").selectOption("Time");
+  const up = await times();
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  await other.getByRole("button", { name: "Lowest first" }).click();
+  expect(await times()).toEqual([...up].reverse());
+
+  await other.getByRole("button", { name: "By session" }).click();
+  const rows = other.getByRole("table", { name: "Sessions" }).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Evening" })).toHaveCount(1);
+  await other.getByRole("button", { name: "By case" }).click();
+  await other.getByLabel("Sort by").selectOption("Best average");
+  await other.getByRole("table", { name: "Cases" }).getByRole("button", { name: /Change status/ }).first().click();
+  await expect(other.getByRole("table", { name: "Cases" })).toContainText("Learning");
+
+  await other.getByRole("group", { name: "View" }).getByRole("button", { name: "Solves" }).click();
+  const gone = synced(other);
+  await other.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await expect(other.getByTestId("total-Solves")).toHaveText("4");
+  await gone;
+  await page.goto(`${PRIVATE}/times`);
+  await page.getByLabel("Session", { exact: true }).selectOption("All sessions");
+  await expect(page.getByTestId("total-Solves")).toHaveText("5");
+});
+
 test("import preview and backup round trip", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/import`);
@@ -171,7 +263,7 @@ test("import preview and backup round trip", async ({ page }) => {
     mimeType: "application/json",
     buffer: (await import("node:fs")).readFileSync(file),
   });
-  await expect(page.getByText("Restored 1 edited cases.")).toBeVisible();
+  await expect(page.getByText("Restored 1 edited cases and 0 times.")).toBeVisible();
   await page.getByRole("link", { name: "Library" }).click();
   await expect(page.getByTestId("PLL-T")).toContainText("Tee");
 });

@@ -1,4 +1,12 @@
 import seedJson from "../../data/seed.json";
+import {
+  DEFAULT_SESSION,
+  MAX_SOLVE_MS,
+  solveStamp,
+  validId,
+  type Solve,
+  type TimeSession,
+} from "./times";
 import { cleanTrainerSettings, type TrainerSettings } from "./trainer";
 import { STATUSES, type Case, type CaseEdit, type SeedCase, type Status } from "./types";
 
@@ -11,9 +19,17 @@ export type AppState = {
   version: 1;
   cases: Record<string, CaseEdit>;
   trainer: { settings: TrainerSettings; updatedAt: string } | null;
+  sessions: Record<string, TimeSession>;
+  solves: Record<string, Solve>;
 };
 
-export const emptyState = (): AppState => ({ version: 1, cases: {}, trainer: null });
+export const emptyState = (): AppState => ({
+  version: 1,
+  cases: {},
+  trainer: null,
+  sessions: {},
+  solves: {},
+});
 
 export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
   return {
@@ -28,18 +44,47 @@ export function buildCase(seed: SeedCase, edit: CaseEdit | undefined): Case {
 export const buildCases = (state: AppState): Case[] =>
   SEED.map((s) => buildCase(s, state.cases[s.id]));
 
+export type TimedSolve = Solve & { id: string };
+
+/** Live sessions, and live solves oldest first. Solves whose session is gone move to the default. */
+export function buildTimes(state: AppState) {
+  const sessions = [
+    { id: DEFAULT_SESSION, name: state.sessions[DEFAULT_SESSION]?.name ?? "Session 1" },
+    ...Object.entries(state.sessions)
+      .filter(([id, s]) => id !== DEFAULT_SESSION && !s.deleted)
+      .map(([id, s]) => ({ id, name: s.name }))
+      .sort((a, b) => a.id.localeCompare(b.id)), // ids start with their creation time
+  ];
+  const known = new Set(sessions.map((s) => s.id));
+  const solves: TimedSolve[] = Object.entries(state.solves)
+    .filter(([, s]) => !s.deleted)
+    .map(([id, s]) => ({ ...s, id, sessionId: known.has(s.sessionId) ? s.sessionId : DEFAULT_SESSION }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+  return { sessions, solves };
+}
+
 export const activeAlg = (c: Case) => c.myAlg ?? c.jpermAlg;
 
 const newer = <T extends { updatedAt: string }>(a: T, b: T) => (b.updatedAt > a.updatedAt ? b : a);
 
-/** Per-case merge where the newer updatedAt wins. Ties keep `a`. */
+const editStamp = (e: { updatedAt: string }) => e.updatedAt;
+
+function mergeRecords<T>(a: Record<string, T>, b: Record<string, T>, stamp: (v: T) => string) {
+  const out = { ...a };
+  for (const [id, v] of Object.entries(b))
+    if (!out[id] || stamp(v) > stamp(out[id])) out[id] = v;
+  return out;
+}
+const recordsAhead = <T>(a: Record<string, T>, b: Record<string, T>, stamp: (v: T) => string) =>
+  Object.entries(a).some(([id, v]) => stamp(v) > (b[id] ? stamp(b[id]) : ""));
+
+/** Merge per case, session and solve, where the newer one wins. Ties keep `a`. */
 export function mergeStates(a: AppState, b: AppState): AppState {
-  const cases = { ...a.cases };
-  for (const [id, edit] of Object.entries(b.cases))
-    cases[id] = cases[id] ? newer(cases[id], edit) : edit;
   return {
     version: 1,
-    cases,
+    cases: mergeRecords(a.cases, b.cases, editStamp),
+    sessions: mergeRecords(a.sessions, b.sessions, editStamp),
+    solves: mergeRecords(a.solves, b.solves, solveStamp),
     trainer: a.trainer && b.trainer ? newer(a.trainer, b.trainer) : (a.trainer ?? b.trainer),
   };
 }
@@ -47,7 +92,9 @@ export function mergeStates(a: AppState, b: AppState): AppState {
 /** True when `a` holds edits that `b` is missing. */
 export function isAhead(a: AppState, b: AppState): boolean {
   return (
-    Object.entries(a.cases).some(([id, e]) => e.updatedAt > (b.cases[id]?.updatedAt ?? "")) ||
+    recordsAhead(a.cases, b.cases, editStamp) ||
+    recordsAhead(a.sessions, b.sessions, editStamp) ||
+    recordsAhead(a.solves, b.solves, solveStamp) ||
     (a.trainer?.updatedAt ?? "") > (b.trainer?.updatedAt ?? "")
   );
 }
@@ -75,6 +122,27 @@ export function parseState(input: unknown): AppState {
     if (typeof raw.notes === "string") edit.notes = raw.notes.slice(0, 5000);
     state.cases[id] = edit;
   }
+  // Both are absent in data saved before times existed.
+  if (isObject(input.sessions))
+    for (const [id, raw] of Object.entries(input.sessions)) {
+      if (!validId(id) || !isObject(raw) || typeof raw.name !== "string") continue;
+      const session: TimeSession = { name: raw.name.slice(0, 60), updatedAt: cleanTime(raw.updatedAt) };
+      if (raw.deleted === true) session.deleted = true;
+      state.sessions[id] = session;
+    }
+  if (isObject(input.solves))
+    for (const [id, raw] of Object.entries(input.solves)) {
+      if (!validId(id) || !isObject(raw)) continue;
+      const { caseId, sessionId, ms } = raw;
+      if (typeof caseId !== "string" || !SEED_IDS.has(caseId)) continue;
+      if (typeof sessionId !== "string" || !validId(sessionId)) continue;
+      if (typeof ms !== "number" || !(ms >= 0 && ms <= MAX_SOLVE_MS)) continue;
+      const solve: Solve = { caseId, sessionId, ms: Math.round(ms), at: cleanTime(raw.at) };
+      if (raw.penalty === "+2" || raw.penalty === "DNF") solve.penalty = raw.penalty;
+      if (raw.editedAt !== undefined) solve.editedAt = cleanTime(raw.editedAt);
+      if (raw.deleted === true) solve.deleted = true;
+      state.solves[id] = solve;
+    }
   if (isObject(input.trainer))
     state.trainer = {
       settings: cleanTrainerSettings(input.trainer.settings),
@@ -83,14 +151,24 @@ export function parseState(input: unknown): AppState {
   return state;
 }
 
-/** Makes `backup` win over everything in `current`, including resetting cases it does not mention. */
+/**
+ * Makes `backup` win for cases and settings, including resetting cases it does not mention.
+ * Times are only ever added or brought back, so an old backup cannot wipe newer solves.
+ */
 export function restoreBackup(current: AppState, backup: AppState, now: string): AppState {
   const cases: AppState["cases"] = {};
   for (const id of Object.keys(current.cases)) cases[id] = { updatedAt: now };
   for (const [id, edit] of Object.entries(backup.cases)) cases[id] = { ...edit, updatedAt: now };
+  const sessions = { ...current.sessions };
+  for (const [id, s] of Object.entries(backup.sessions)) sessions[id] = { ...s, updatedAt: now };
+  const solves = { ...current.solves };
+  for (const [id, s] of Object.entries(backup.solves))
+    if (!s.deleted) solves[id] = { ...s, editedAt: now };
   return {
     version: 1,
     cases,
+    sessions,
+    solves,
     trainer: backup.trainer ? { ...backup.trainer, updatedAt: now } : current.trainer,
   };
 }

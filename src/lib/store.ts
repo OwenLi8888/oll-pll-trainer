@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import {
   buildCases,
+  buildTimes,
   emptyState,
   isAhead,
   mergeStates,
@@ -10,6 +11,7 @@ import {
   restoreBackup,
   type AppState,
 } from "./state";
+import { DEFAULT_SESSION, newId, type Solve } from "./times";
 import { DEFAULT_SETTINGS, type TrainerSettings } from "./trainer";
 import type { CaseEdit } from "./types";
 
@@ -185,12 +187,57 @@ export function saveTrainer(settings: TrainerSettings) {
   if (snap.canWrite) commit(state);
   else set({ state });
 }
+/** Records a solve and returns its id. */
+export function addSolve(solve: Pick<Solve, "caseId" | "sessionId" | "ms">): string {
+  const id = newId();
+  commit({ ...snap.state, solves: { ...snap.state.solves, [id]: { ...solve, at: now() } } });
+  return id;
+}
+export function editSolve(id: string, patch: Pick<Solve, "penalty"> | { deleted: true }) {
+  const solve = snap.state.solves[id];
+  if (!solve) return;
+  const solves = { ...snap.state.solves, [id]: { ...solve, ...patch, editedAt: now() } };
+  commit({ ...snap.state, solves });
+}
+/** Makes a session and records into it from now on. */
+export function addSession(name: string): string {
+  const id = newId();
+  const settings = snap.state.trainer?.settings ?? DEFAULT_SETTINGS;
+  commit({
+    ...snap.state,
+    sessions: { ...snap.state.sessions, [id]: { name, updatedAt: now() } },
+    trainer: { settings: { ...settings, sessionId: id }, updatedAt: now() },
+  });
+  return id;
+}
+export function renameSession(id: string, name: string) {
+  const sessions = { ...snap.state.sessions, [id]: { name, updatedAt: now() } };
+  commit({ ...snap.state, sessions });
+}
+/** Deletes a session and the given solves in it. The default session is only emptied. */
+export function deleteSession(id: string, solveIds: string[]) {
+  const solves = { ...snap.state.solves };
+  for (const key of solveIds) solves[key] = { ...solves[key], deleted: true, editedAt: now() };
+  const sessions = { ...snap.state.sessions };
+  if (id !== DEFAULT_SESSION && sessions[id])
+    sessions[id] = { ...sessions[id], deleted: true, updatedAt: now() };
+  commit({ ...snap.state, sessions, solves });
+}
 export function importBackup(backup: AppState) {
   commit(restoreBackup(snap.state, backup, now()));
 }
 
 export async function logout() {
   await flush();
+  // Without a server copy, this device holds the only one.
+  if (
+    snap.canWrite &&
+    snap.sync !== "saved" &&
+    !window.confirm(
+      "Your data is not saved on the server. Logging out erases it from this device. Log out anyway?",
+    )
+  )
+    return;
   await fetch("/api/logout", { method: "POST" });
   try {
     localStorage.removeItem(STATE_KEY);
@@ -212,5 +259,6 @@ function subscribe(listener: () => void) {
 export function useStore() {
   const s = useSyncExternalStore(subscribe, () => snap, () => SERVER);
   const cases = useMemo(() => buildCases(s.state), [s.state]);
-  return { ...s, cases, trainerSettings: s.state.trainer?.settings ?? DEFAULT_SETTINGS };
+  const times = useMemo(() => buildTimes(s.state), [s.state]);
+  return { ...s, cases, ...times, trainerSettings: s.state.trainer?.settings ?? DEFAULT_SETTINGS };
 }

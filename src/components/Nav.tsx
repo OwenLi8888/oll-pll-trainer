@@ -18,6 +18,7 @@ function NavBar({ path }: { path: string }) {
   const links = [
     ["/algs", "Library"],
     ["/train", "Train"],
+    ["/times", "Times"],
     ...(canWrite ? [["/import", "Import"], ["/settings", "Settings"]] : []),
   ];
   return (

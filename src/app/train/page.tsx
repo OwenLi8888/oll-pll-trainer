@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { CubeView } from "@/components/CubeView";
+import { SessionPicker } from "@/components/SessionPicker";
+import { SolveActions } from "@/components/SolveActions";
+import { SolveTimer } from "@/components/SolveTimer";
 import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
 import { AUFS, type Auf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
-import { editCases, saveTrainer, useStore } from "@/lib/store";
+import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
+import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, summarize } from "@/lib/times";
 import {
   groupKey,
   inPool,
@@ -30,6 +35,17 @@ export default function TrainPage() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <h1 className="sr-only">Trainer</h1>
+      {canWrite && (
+        <label className="flex min-h-9 items-center justify-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={settings.timer}
+            onChange={() => saveTrainer({ ...settings, timer: !settings.timer })}
+          />
+          Solve timer
+        </label>
+      )}
       <Session key={poolKey} cases={cases} settings={settings} canWrite={canWrite} />
       <Settings settings={settings} onChange={saveTrainer} />
     </main>
@@ -76,6 +92,7 @@ function Session({
     [round.step],
   );
   const currentId = current?.id;
+  const timing = settings.timer && canWrite;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -85,7 +102,7 @@ function Session({
       const key = e.key.toLowerCase();
       if (e.key === " ") {
         e.preventDefault(); // also stops a focused button from firing
-        next();
+        if (!timing) next();
       } else if (key === "a") reveal();
       else if (key === "p") setPaused((p) => !p);
       else if (canWrite && currentId && ["1", "2", "3"].includes(key))
@@ -101,7 +118,7 @@ function Session({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [next, reveal, canWrite, currentId]);
+  }, [next, reveal, canWrite, currentId, timing]);
 
   if (!current)
     return (
@@ -117,7 +134,7 @@ function Session({
     );
 
   const showAlg = settings.showAlg || revealedStep === round.step;
-  const auto = settings.mode === "auto";
+  const auto = settings.mode === "auto" && !timing;
   return (
     <section className="flex flex-col gap-3">
       <p className="text-center text-sm text-muted" data-testid="progress">
@@ -129,7 +146,7 @@ function Session({
         )}
       </div>
       <div
-        onClick={auto ? undefined : next}
+        onClick={auto || timing ? undefined : next}
         data-testid="stage"
         data-case={current.id}
         className="relative mx-auto aspect-square w-full max-w-[min(100%,60dvh)]"
@@ -144,6 +161,7 @@ function Session({
           label="Case to solve"
         />
       </div>
+      {timing && <TimerPanel caseId={current.id} settings={settings} onDone={next} />}
       <div className="min-h-14 text-center" aria-live="polite">
         {showAlg && (
           <>
@@ -156,7 +174,7 @@ function Session({
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         <button className="btn btn-primary min-w-24" onClick={next}>
-          Next
+          {timing ? "Skip" : "Next"}
         </button>
         <button className="btn" onClick={reveal} disabled={settings.showAlg}>
           {showAlg ? "Hide alg" : "Show alg"}
@@ -178,9 +196,75 @@ function Session({
         )}
       </div>
       <p className="hidden text-center text-xs text-muted md:block">
-        Space: next. A: show alg. P: pause. 1, 2, 3: set status.
+        {timing
+          ? "Hold space, then let go: start. Any key: stop. Esc: cancel. A: show alg. 1, 2, 3: set status."
+          : "Space: next. A: show alg. P: pause. 1, 2, 3: set status."}
       </p>
     </section>
+  );
+}
+
+function TimerPanel({
+  caseId,
+  settings,
+  onDone,
+}: {
+  caseId: string;
+  settings: TrainerSettings;
+  onDone: () => void;
+}) {
+  const { sessions, solves, cases } = useStore();
+  const sessionId = sessions.some((s) => s.id === settings.sessionId)
+    ? settings.sessionId
+    : DEFAULT_SESSION;
+  const inSession = useMemo(
+    () => solves.filter((s) => s.sessionId === sessionId),
+    [solves, sessionId],
+  );
+  const stats = useMemo(() => summarize(inSession.map(resultOf)), [inSession]);
+  const last = inSession.at(-1);
+  const lastCase = last && cases.find((c) => c.id === last.caseId);
+  const figures: [string, string][] = [
+    ["Solves", String(stats.count)],
+    ["Best", formatResult(stats.best)],
+    ["Current ao5", formatResult(stats.currentAo5)],
+    ["Best ao5", formatResult(stats.bestAo5)],
+    ["Mean", formatResult(stats.mean)],
+    ["Best mean", formatResult(stats.bestMo3)],
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <SolveTimer
+        lastMs={last ? last.ms : null}
+        onSolve={(ms) => {
+          addSolve({ caseId, sessionId, ms });
+          onDone();
+        }}
+      />
+      {last && (
+        <p className="flex flex-wrap items-center justify-center gap-2 text-sm" data-testid="last-solve">
+          <span>{`Last: ${formatSolve(last)}, ${lastCase?.displayName ?? last.caseId}`}</span>
+          <SolveActions solve={last} />
+        </p>
+      )}
+      <dl className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular-nums">
+        {figures.map(([name, value]) => (
+          <div key={name} className="flex gap-1">
+            <dt className="text-muted">{name}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <SessionPicker
+          value={sessionId}
+          onChange={(id) => saveTrainer({ ...settings, sessionId: id })}
+        />
+        <Link href="/times" className="text-sm underline">
+          All times
+        </Link>
+      </div>
+    </div>
   );
 }
 
