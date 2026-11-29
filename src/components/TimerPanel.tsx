@@ -21,7 +21,7 @@ const NO_STAGES: string[] = [];
 
 type Shared = { mode: Mode; settings: TrainerSettings };
 
-function useTimerSession({ mode, settings }: Shared) {
+export function useTimerSession({ mode, settings }: Shared) {
   const { sessions, solves } = useStore();
   const sessionId = sessions.some((s) => s.id === settings.sessionId)
     ? settings.sessionId
@@ -40,6 +40,8 @@ type BoxProps = Shared & {
   enabled?: boolean;
   onDone: () => void;
   onActive?: (active: boolean) => void;
+  /** Fills its space with big numbers. */
+  large?: boolean;
 };
 
 /** The timer itself, recording into the current session. */
@@ -51,14 +53,19 @@ export function TimerBox({
   enabled = true,
   onDone,
   onActive,
+  large = false,
 }: BoxProps) {
-  const { sessionId, last } = useTimerSession({ mode, settings });
+  const { sessionId, inSession, last } = useTimerSession({ mode, settings });
+  const before = inSession.at(-2);
+  const change = last && before ? resultOf(last) - resultOf(before) : NaN;
   return (
     <SolveTimer
       last={last}
+      large={large}
+      change={Number.isFinite(change) ? change : null}
       showTime={settings.showTime}
       enabled={enabled}
-      stages={settings.trackStages ? MODES[mode].stages : NO_STAGES}
+      stages={settings.splitStages ? MODES[mode].stages : NO_STAGES}
       onActive={onActive}
       onSolve={(ms, dnf, splits) => {
         addSolve({
@@ -123,16 +130,6 @@ export function SessionFigures({ mode, settings }: Shared) {
           All times
         </Link>
       </div>
-    </div>
-  );
-}
-
-/** Both together, for the Timer page. */
-export function TimerPanel(props: BoxProps) {
-  return (
-    <div className="flex flex-col gap-2">
-      <TimerBox {...props} />
-      <SessionFigures mode={props.mode} settings={props.settings} />
     </div>
   );
 }

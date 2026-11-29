@@ -35,6 +35,8 @@ export function SolveTimer({
   stages = NO_STAGES,
   onSolve,
   onActive,
+  large = false,
+  change = null,
 }: {
   last: Solve | undefined;
   /** Show the clock while it runs. The result shows either way. */
@@ -47,6 +49,10 @@ export function SolveTimer({
   onSolve: (ms: number, dnf: boolean, splits: number[]) => void;
   /** Told when a solve is about to start or running, and when it is over. */
   onActive?: (active: boolean) => void;
+  /** Fills its space with big numbers. */
+  large?: boolean;
+  /** Difference from the solve before, in ms. Only shown when large. */
+  change?: number | null;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(0);
@@ -163,8 +169,18 @@ export function SolveTimer({
   const busy = phase === "running" || phase === "stopped";
   const staged = stages.length > 1;
   const armed = phase === "holding" || phase === "ready";
+  const text =
+    phase === "running"
+      ? showTime
+        ? formatResult(shown)
+        : staged
+          ? stages[Math.min(marks.length, stages.length - 1)]
+          : "Solving"
+      : armed || !last
+        ? "0.00"
+        : formatSolve(last);
   return (
-    <div className="flex flex-col items-center gap-1">
+    <div className={`flex flex-col items-center gap-1 ${large ? "h-full" : ""}`}>
       {/* While timing, the whole screen is the stop button. */}
       {busy && (
         <div
@@ -176,7 +192,9 @@ export function SolveTimer({
       <div
         data-testid="timer"
         data-phase={phase}
-        className={`panel flex min-h-24 w-full cursor-pointer touch-none flex-col items-center justify-center select-none ${COLOR[phase]}`}
+        className={`flex w-full cursor-pointer touch-none flex-col items-center justify-center select-none ${
+          large ? "@container min-h-48 grow" : "panel min-h-24"
+        } ${COLOR[phase]}`}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -186,20 +204,29 @@ export function SolveTimer({
         onPointerUp={() => machine.current?.release()}
         onPointerCancel={() => machine.current?.abort()}
       >
-        <span className="font-mono text-5xl font-semibold tabular-nums">
-          {phase === "running"
-            ? showTime
-              ? formatResult(shown)
-              : staged
-                ? stages[Math.min(marks.length, stages.length - 1)]
-                : "Solving"
-            : armed
-              ? "0.00"
-              : last
-                ? formatSolve(last)
-                : "0.00"}
+        <span
+          className={`font-mono font-semibold tabular-nums ${large ? "leading-none whitespace-nowrap" : "text-5xl"}`}
+          // Sized so any result fits the width, and the height of a short window.
+          style={
+            large
+              ? { fontSize: `min(15rem, 28dvh, ${Math.round(135 / Math.max(text.length, 5))}cqw)` }
+              : undefined
+          }
+          data-testid="timer-text"
+        >
+          {text}
         </span>
-        <span className="text-xs text-muted">
+        {large && change !== null && (phase === "idle" || phase === "stopped") && (
+          <span
+            className={`text-2xl tabular-nums ${
+              change > 0 ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"
+            }`}
+            data-testid="change"
+          >
+            {`(${change > 0 ? "+" : "-"}${formatResult(Math.abs(change))})`}
+          </span>
+        )}
+        <span className={`text-muted ${large ? "mt-2 text-sm" : "text-xs"}`}>
           {phase === "running" && staged
             ? marks.length < stages.length - 1
               ? `Any key or tap: ${stages[marks.length]} done. Esc is a DNF.`
@@ -207,7 +234,9 @@ export function SolveTimer({
             : HINT[phase]}
         </span>
         {staged && phase === "running" && (
-          <ol className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm" data-testid="stages">
+          <ol className={`mt-1 flex flex-wrap justify-center gap-x-4 ${large ? "text-xl" : "text-sm"}`}
+            data-testid="stages"
+          >
             {stages.map((name, i) => (
               <li
                 key={name}

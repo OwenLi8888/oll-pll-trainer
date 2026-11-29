@@ -548,18 +548,18 @@ test("timer page scrambles and records each kind of solve", async ({ page }) => 
     await ready();
     const used = (await scramble.textContent())!;
     await timeScramble(page);
-    for (let i = name === "Full solve" ? 4 : name === "Cross + first pair" ? 2 : 1; i > 0; i--) {
-      await page.waitForTimeout(100);
-      await page.keyboard.press("Enter");
-    }
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Enter"); // one press stops every kind of solve by default
     await expect(page.getByTestId("last-solve")).toContainText("Last: 0.");
     await expect(scramble).not.toHaveText(used); // a fresh one for the next solve
     await ready();
   }
   // The last was a PLL, so it knows its case.
+  await page.getByRole("button", { name: "Scramble settings" }).click();
   await page.getByLabel("Learned", { exact: true }).uncheck();
   await page.getByLabel("Learning", { exact: true }).uncheck();
   await page.getByLabel("Don't know", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(scramble).toHaveText("No cases match these settings.");
   await page.keyboard.press("Space");
   await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
@@ -575,11 +575,87 @@ test("timer page scrambles and records each kind of solve", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test("timer page: big time, scramble on top, session on the left", async ({ page }) => {
+  test.slow();
+  await login(page);
+  // Enough times to fill the list, the slowest last.
+  const solves = Object.fromEntries(
+    Array.from({ length: 37 }, (_, i) => [
+      `s${String(i).padStart(2, "0")}`,
+      {
+        caseId: "",
+        mode: "333",
+        sessionId: "default",
+        ms: i === 36 ? 746730 : i === 30 ? 14900 : 22000 + i * 100,
+        at: new Date(Date.now() - (40 - i) * 60000).toISOString(),
+        scramble: "R U R' U'",
+      },
+    ]),
+  );
+  await page.request.put(`${PRIVATE}/api/state`, { data: { version: 1, cases: {}, solves } });
+  await page.goto(`${PRIVATE}/timer`);
+  const text = page.getByTestId("timer-text");
+  const list = page.getByTestId("session-list");
+  await expect(text).toHaveText("12:26.73");
+  await expect(page.getByTestId("change")).toContainText("(+12:");
+  await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(list.locator("tbody tr")).toHaveCount(37);
+  await expect(list.locator("tbody tr").first()).toContainText("37");
+
+  for (const mode of ["Full solve", "PLL"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+    for (const [width, height] of [[1280, 580], [1366, 620], [1440, 709], [1920, 950]]) {
+      await page.setViewportSize({ width, height });
+      const problems = await page.evaluate(() => {
+        const out: string[] = [];
+        const root = document.documentElement;
+        const box = (id: string) => document.querySelector(`[data-testid=${id}]`)!.getBoundingClientRect();
+        if (root.scrollHeight > root.clientHeight) out.push(`page ${root.scrollHeight}`);
+        if (root.scrollWidth > root.clientWidth) out.push(`wide ${root.scrollWidth}`);
+        const scrolls = document.querySelector("[data-testid=session-list]")!;
+        for (const el of document.querySelectorAll("main button, main input, main label, main p, main span")) {
+          if (scrolls.contains(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.bottom > root.clientHeight + 1 || r.right > root.clientWidth + 1 || r.left < 0))
+            out.push(`${el.tagName} ${el.textContent?.slice(0, 30)} ${Math.round(r.bottom)}`);
+        }
+        const [time, bar, side, actions] = ["timer-text", "scramble-bar", "left-panel", "timer"].map(box);
+        if (time.height < 90) out.push(`small time ${Math.round(time.height)}`);
+        if (time.top < bar.bottom) out.push("time over scramble");
+        if (side.right > bar.left) out.push("session is not on the left");
+        if (time.bottom > actions.bottom + 1) out.push("time spills out");
+        return out;
+      });
+      expect(problems, `${mode} at ${width}x${height}`).toEqual([]);
+    }
+  }
+  await page.getByRole("button", { name: "Full solve", exact: true }).click();
+
+  // A solve leaves only the clock, and one press ends it.
+  await timeScramble(page);
+  for (const id of ["left-panel", "scramble-bar"]) await expect(page.getByTestId(id)).toBeHidden();
+  await expect(page.locator("header")).toBeHidden();
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("left-panel")).toBeVisible();
+  await expect(list.locator("tbody tr")).toHaveCount(38);
+  await expect(page.getByTestId("change")).toContainText("(-12:");
+
+  // Clicking a time in the list opens its details.
+  await list.getByRole("button", { name: "14.90" }).click();
+  await expect(list).toContainText("R U R' U'");
+  await list.getByRole("button", { name: "+2" }).click();
+  await expect(list.getByRole("button", { name: "16.90+" })).toBeVisible();
+});
+
 test("each press in a full solve ends a stage", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/timer`);
   const timer = page.getByTestId("timer");
   const splits = page.getByTestId("last-splits");
+  await expect(page.getByLabel(/^Time each stage/)).not.toBeChecked();
+  await page.getByLabel(/^Time each stage/).check();
   await timeScramble(page);
   const current = page.getByTestId("stages").locator("[aria-current=step]");
   for (const [i, name] of ["Cross", "F2L", "OLL", "PLL"].entries()) {
@@ -616,12 +692,12 @@ test("each press in a full solve ends a stage", async ({ page }) => {
   await expect(splits).toContainText("PLL 0.");
 
   // Off: one press stops.
-  await page.getByLabel(/^Track stages/).uncheck();
+  await page.getByLabel(/^Time each stage/).uncheck();
   await timeScramble(page);
   await page.waitForTimeout(150);
   await page.keyboard.press("Space");
   await expect(timer).not.toHaveAttribute("data-phase", "running");
-  await expect(splits).toHaveCount(0);
+  await expect(splits).toHaveText("");
   const wait = synced(page);
   await page.getByTestId("last-solve").getByRole("button", { name: "+2" }).click();
   await wait;

@@ -98,8 +98,8 @@ The Timer page gives scrambles for a full solve, cross, cross + first pair, OLL 
 scrambles leave only the last layer, and you choose which statuses, groups and angles come up. Each
 kind of solve has its own statistics.
 
-With Track stages on, each press in a full solve ends a stage: Cross, F2L, OLL, then PLL, which stops
-the timer. Cross + first pair works the same way with its two stages.
+One press stops a solve. With Time each stage on, each press in a full solve ends a stage instead:
+Cross, F2L, OLL, then PLL, which stops the timer. Cross + first pair works the same way with its two stages.
 
 Scrambles come from cubing.js (MPL-2.0 OR GPL-3.0-or-later). `scripts/vendor-cubing.mjs` copies the
 files its worker needs to `public/vendor` before every dev run and build.

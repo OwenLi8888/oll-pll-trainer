@@ -116,6 +116,7 @@ describe("trainer", () => {
     expect([n("oll", { scrambleGroups }), n("pll", { scrambleGroups })]).toEqual([8, 21]);
     expect(cleanTrainerSettings({ solveMode: "drill" }).solveMode).toBe("333");
     expect(cleanTrainerSettings({ solveMode: "pair" }).solveMode).toBe("pair");
+    expect(cleanTrainerSettings({ trackStages: true }).splitStages).toBe(false); // the old default
   });
   it("filters by any combination", () => {
     const cases = buildCases(withCase("PLL-T", "green", T1));
