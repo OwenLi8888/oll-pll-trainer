@@ -1,3 +1,4 @@
+import { isTimerMode, type TimerMode } from "./modes";
 import { DEFAULT_SESSION, validId } from "./times";
 import { STATUSES, type Case, type CaseSet, type Status } from "./types";
 
@@ -19,6 +20,11 @@ export type TrainerSettings = {
   timer: boolean; // time each solve instead of only flashing cases
   showTime: boolean; // while solving; the result always shows
   sessionId: string; // where new times are recorded
+  solveMode: TimerMode; // what the Timer page is timing
+  /** Which cases its OLL and PLL scrambles give, and from which angle. No groups means all. */
+  scrambleStatuses: Status[];
+  scrambleGroups: string[];
+  scrambleAngle: "best" | "random";
 };
 
 export const DEFAULT_SETTINGS: TrainerSettings = {
@@ -36,6 +42,10 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   timer: false,
   showTime: true,
   sessionId: DEFAULT_SESSION,
+  solveMode: "333",
+  scrambleStatuses: ["white", "yellow", "green"],
+  scrambleGroups: [],
+  scrambleAngle: "random",
 };
 
 export const MIN_SECONDS = 1;
@@ -62,13 +72,15 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
   const pick = <T,>(v: unknown, allowed: readonly T[], fallback: T[]) =>
     Array.isArray(v) ? allowed.filter((a) => v.includes(a)) : fallback;
   const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+  const groups = (v: unknown, fallback: string[]) =>
+    Array.isArray(v)
+      ? v.filter((g): g is string => typeof g === "string").slice(0, 50).map((g) => g.slice(0, 60))
+      : fallback;
   const seconds = typeof raw.seconds === "number" && Number.isFinite(raw.seconds) ? raw.seconds : d.seconds;
   return {
     sets: pick(raw.sets, ["OLL", "PLL"] as const, d.sets),
     statuses: pick(raw.statuses, STATUSES, d.statuses),
-    groups: Array.isArray(raw.groups)
-      ? raw.groups.filter((g): g is string => typeof g === "string").slice(0, 50).map((g) => g.slice(0, 60))
-      : d.groups,
+    groups: groups(raw.groups, d.groups),
     only: Array.isArray(raw.only)
       ? raw.only
           .filter((id): id is string => typeof id === "string" && /^(OLL|PLL)-\w{1,3}$/.test(id))
@@ -90,6 +102,10 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     showTime: bool(raw.showTime, d.showTime),
     sessionId:
       typeof raw.sessionId === "string" && validId(raw.sessionId) ? raw.sessionId : d.sessionId,
+    solveMode: isTimerMode(raw.solveMode) ? raw.solveMode : d.solveMode,
+    scrambleStatuses: pick(raw.scrambleStatuses, STATUSES, d.scrambleStatuses),
+    scrambleGroups: groups(raw.scrambleGroups, d.scrambleGroups),
+    scrambleAngle: raw.scrambleAngle === "best" ? "best" : "random",
   };
 }
 
@@ -99,6 +115,17 @@ export const inPool = (c: Case, s: TrainerSettings) =>
     : s.sets.includes(c.set) &&
       s.statuses.includes(c.status) &&
       (s.groups.length === 0 || s.groups.includes(groupKey(c)));
+
+/** Cases that OLL or PLL scrambles may give. Groups of the other set do not count. */
+export function inScramblePool(c: Case, mode: "oll" | "pll", s: TrainerSettings): boolean {
+  const set = mode === "oll" ? "OLL" : "PLL";
+  const groups = s.scrambleGroups.filter((g) => g.startsWith(set));
+  return (
+    c.set === set &&
+    s.scrambleStatuses.includes(c.status) &&
+    (groups.length === 0 || groups.includes(groupKey(c)))
+  );
+}
 
 /** A shuffled round of ids. Never starts with `avoidFirst`, so rounds do not repeat back to back. */
 export function shuffleBag(ids: string[], avoidFirst?: string, random = Math.random): string[] {

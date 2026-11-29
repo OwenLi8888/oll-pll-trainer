@@ -28,19 +28,24 @@ const COLOR: Record<Phase, string> = {
 export function SolveTimer({
   last,
   showTime,
+  enabled,
   onSolve,
 }: {
   last: Solve | undefined;
   /** Show the clock while it runs. The result shows either way. */
   showTime: boolean;
+  /** Whether a solve may start. */
+  enabled: boolean;
   onSolve: (ms: number, dnf: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(0);
   const onSolveRef = useRef(onSolve);
+  const enabledRef = useRef(enabled);
   useEffect(() => {
     onSolveRef.current = onSolve;
-  }, [onSolve]);
+    enabledRef.current = enabled;
+  }, [onSolve, enabled]);
   const machine = useRef<{ press: (dnf?: boolean) => void; release: () => void; abort: () => void } | null>(null);
 
   useEffect(() => {
@@ -63,6 +68,7 @@ export function SolveTimer({
     };
     const press = (dnf = false) => {
       if (current === "idle") {
+        if (!enabledRef.current) return;
         go("holding");
         wait = setTimeout(() => go("ready"), HOLD_MS);
       } else if (current === "running") {

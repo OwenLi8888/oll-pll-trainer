@@ -90,6 +90,15 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
   saved angle, or random from the turns you tick. Smart practice shows learning, slow, failed and
   neglected cases more often and says why it picked each one; it never repeats a case back to back.
 
+## Timer
+
+The Timer page gives scrambles for a full solve, cross, cross + first pair, OLL and PLL. OLL and PLL
+scrambles leave only the last layer, and you choose which statuses, groups and angles come up. Each
+kind of solve has its own statistics.
+
+Scrambles come from cubing.js (MPL-2.0 OR GPL-3.0-or-later). `scripts/vendor-cubing.mjs` copies the
+files its worker needs to `public/vendor` before every dev run and build.
+
 ## Times
 
 Turn on **Solve timer** on the Train page. Hold space (or the timer box) until it turns green, let go

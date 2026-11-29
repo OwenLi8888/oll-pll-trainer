@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup } from "@/lib/state";
-import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, shuffleBag } from "@/lib/trainer";
+import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
 const T2 = "2026-01-02T00:00:00.000Z";
@@ -104,6 +104,18 @@ describe("trainer", () => {
     expect(cleanTrainerSettings({ randomAuf: false }).orientation).toBe("best");
     expect(cleanTrainerSettings({ randomAuf: true }).orientation).toBe("random");
     expect(cleanTrainerSettings({ turns: [9, 2] }).turns).toEqual([2]);
+  });
+  it("chooses which cases OLL and PLL scrambles give", () => {
+    const cases = buildCases(withCase("PLL-T", "green", T1));
+    const n = (mode: "oll" | "pll", s: object) =>
+      cases.filter((c) => inScramblePool(c, mode, { ...DEFAULT_SETTINGS, ...s })).length;
+    expect([n("oll", {}), n("pll", {})]).toEqual([57, 21]);
+    expect(n("pll", { scrambleStatuses: ["green"] })).toBe(1);
+    expect(n("oll", { scrambleStatuses: ["green"] })).toBe(0);
+    const scrambleGroups = ["OLL: Dot"];
+    expect([n("oll", { scrambleGroups }), n("pll", { scrambleGroups })]).toEqual([8, 21]);
+    expect(cleanTrainerSettings({ solveMode: "drill" }).solveMode).toBe("333");
+    expect(cleanTrainerSettings({ solveMode: "pair" }).solveMode).toBe("pair");
   });
   it("filters by any combination", () => {
     const cases = buildCases(withCase("PLL-T", "green", T1));

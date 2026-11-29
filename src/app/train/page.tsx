@@ -1,17 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { CubeView } from "@/components/CubeView";
-import { SessionPicker } from "@/components/SessionPicker";
-import { SolveActions } from "@/components/SolveActions";
-import { SolveTimer } from "@/components/SolveTimer";
 import { STATUS_LABEL, StatusChip, StatusPicker } from "@/components/StatusChip";
+import { TimerPanel } from "@/components/TimerPanel";
 import { aufOf, type Auf } from "@/lib/cube";
 import { needs, pickCase } from "@/lib/practice";
 import { activeAlg, SEED, type TimedSolve } from "@/lib/state";
-import { addSolve, editCases, saveTrainer, useStore } from "@/lib/store";
-import { DEFAULT_SESSION, formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
+import { editCases, saveTrainer, useStore } from "@/lib/store";
+import { solveMode } from "@/lib/times";
 import {
   casesPerMinute,
   groupKey,
@@ -239,7 +236,7 @@ function Session({
           label="Case to solve"
         />
       </div>
-      {timing && <TimerPanel caseId={current.id} settings={settings} onDone={next} />}
+      {timing && <TimerPanel mode="drill" caseId={current.id} settings={settings} onDone={next} />}
       <div className="min-h-14 text-center" aria-live="polite">
         {showAlg && (
           <>
@@ -279,71 +276,6 @@ function Session({
           : "Space: next. A: show alg. P: pause. 1, 2, 3: set status."}
       </p>
     </section>
-  );
-}
-
-function TimerPanel({
-  caseId,
-  settings,
-  onDone,
-}: {
-  caseId: string;
-  settings: TrainerSettings;
-  onDone: () => void;
-}) {
-  const { sessions, solves, cases } = useStore();
-  const sessionId = sessions.some((s) => s.id === settings.sessionId)
-    ? settings.sessionId
-    : DEFAULT_SESSION;
-  const inSession = useMemo(
-    () => solves.filter((s) => s.sessionId === sessionId && solveMode(s) === "drill"),
-    [solves, sessionId],
-  );
-  const stats = useMemo(() => summarize(inSession.map(resultOf)), [inSession]);
-  const last = inSession.at(-1);
-  const lastCase = last && cases.find((c) => c.id === last.caseId);
-  const figures: [string, string][] = [
-    ["Solves", String(stats.count)],
-    ["Best", formatResult(stats.best)],
-    ["Current ao5", formatResult(stats.currentAo5)],
-    ["Best ao5", formatResult(stats.bestAo5)],
-    ["Mean", formatResult(stats.mean)],
-    ["Best mean", formatResult(stats.bestMo3)],
-  ];
-  return (
-    <div className="flex flex-col gap-2">
-      <SolveTimer
-        last={last}
-        showTime={settings.showTime}
-        onSolve={(ms, dnf) => {
-          addSolve({ caseId, sessionId, ms, ...(dnf ? { penalty: "DNF" } : {}) });
-          onDone();
-        }}
-      />
-      {last && (
-        <p className="flex flex-wrap items-center justify-center gap-2 text-sm" data-testid="last-solve">
-          <span>{`Last: ${formatSolve(last)}, ${lastCase?.displayName ?? last.caseId}`}</span>
-          <SolveActions solve={last} />
-        </p>
-      )}
-      <dl className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular-nums">
-        {figures.map(([name, value]) => (
-          <div key={name} className="flex gap-1">
-            <dt className="text-muted">{name}</dt>
-            <dd className="font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <SessionPicker
-          value={sessionId}
-          onChange={(id) => saveTrainer({ ...settings, sessionId: id })}
-        />
-        <Link href="/times" className="text-sm underline">
-          All times
-        </Link>
-      </div>
-    </div>
   );
 }
 

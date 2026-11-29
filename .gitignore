@@ -6,6 +6,9 @@
 /test-results/
 /playwright-report/
 
+# copied from node_modules by scripts/vendor-cubing.mjs
+/public/vendor/
+
 # next.js
 /.next/
 /out/

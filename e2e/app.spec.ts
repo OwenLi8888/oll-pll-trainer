@@ -21,7 +21,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("private site shows only login", async ({ page, request }) => {
-  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/times", "/import", "/settings", "/nope"]) {
+  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/timer", "/times", "/import", "/settings", "/nope"]) {
     const res = await request.get(PRIVATE + path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(307);
     expect(res.headers().location).toContain("/login");
@@ -426,7 +426,7 @@ test("kinds of solve are kept apart on the times page", async ({ page }) => {
   });
   await page.goto(`${PRIVATE}/times`);
   const total = page.getByTestId("total-Solves");
-  const kind = page.getByLabel("Kind of solve");
+  const kind = page.getByRole("combobox", { name: "Kind of solve" });
   await expect(kind).toHaveValue("333");
   await expect(total).toHaveText("2");
   await expect(page.getByTestId("stat-single")).toContainText("14.00");
@@ -438,6 +438,59 @@ test("kinds of solve are kept apart on the times page", async ({ page }) => {
   await expect(total).toHaveText("1");
   await expect(page.getByRole("button", { name: "By case" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Solves" })).toContainText("PLL T");
+});
+
+async function timeScramble(page: Page) {
+  const timer = page.getByTestId("timer");
+  await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(timer).toHaveAttribute("data-phase", "idle");
+  await page.keyboard.down("Space");
+  await expect(timer).toHaveAttribute("data-phase", "ready");
+  await page.keyboard.up("Space");
+  await expect(timer).toHaveAttribute("data-phase", "running");
+}
+
+test("timer page scrambles and records each kind of solve", async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  await page.getByRole("link", { name: "Timer" }).click();
+  const scramble = page.getByTestId("scramble");
+  const ready = () => expect(scramble).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  for (const name of ["Full solve", "Cross", "Cross + first pair", "OLL", "PLL"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await ready();
+    const text = (await scramble.textContent())!;
+    expect(text, name).toMatch(/^([UDLRFB][2']? ?){5,}$/);
+    await page.getByRole("button", { name: "New scramble" }).click();
+    await expect(scramble).not.toHaveText(text);
+    await ready();
+    const used = (await scramble.textContent())!;
+    await timeScramble(page);
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("last-solve")).toContainText("Last: 0.");
+    await expect(scramble).not.toHaveText(used); // a fresh one for the next solve
+    await ready();
+  }
+  // The last was a PLL, so it knows its case.
+  await page.getByLabel("Learned", { exact: true }).uncheck();
+  await page.getByLabel("Learning", { exact: true }).uncheck();
+  await page.getByLabel("Don't know", { exact: true }).uncheck();
+  await expect(scramble).toHaveText("No cases match these settings.");
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("timer")).toHaveAttribute("data-phase", "idle");
+
+  await page.getByRole("link", { name: "Times", exact: true }).click();
+  const kind = page.getByRole("combobox", { name: "Kind of solve" });
+  await expect(kind).toHaveValue("pll");
+  for (const m of ["333", "cross", "pair", "oll", "pll"]) {
+    await kind.selectOption(m);
+    await expect(page.getByTestId("total-Solves")).toHaveText("1");
+  }
+  await expect(page.locator("tbody a").first()).toHaveText(/^PLL /);
+  expect(errors).toEqual([]);
 });
 
 test("import preview and backup round trip", async ({ page }) => {
