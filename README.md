@@ -104,6 +104,9 @@ The Timer page gives scrambles for a full solve, cross, cross + first pair, OLL 
 scrambles leave only the last layer, and you choose which statuses, groups and angles come up. Each
 kind of solve has its own statistics.
 
+With inspection on, the first press starts 15 seconds; hold and let go to start the solve. Starting
+after 15 seconds adds 2 seconds, and after 17 it is a DNF.
+
 One press stops a solve. With Time each stage on, each press in a full solve ends a stage instead:
 Cross, F2L, OLL, then PLL, which stops the timer. Cross + first pair works the same way with its two stages.
 

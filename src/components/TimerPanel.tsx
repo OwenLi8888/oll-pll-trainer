@@ -74,7 +74,8 @@ export function TimerBox({
       }
       onActive={onActive}
       onRunning={onRunning}
-      onSolve={(ms, dnf, splits) => {
+      inspection={settings.inspection && (mode === "333" || mode === "cross" || mode === "pair")}
+      onSolve={(ms, penalty, splits) => {
         addSolve({
           caseId,
           sessionId,
@@ -82,7 +83,7 @@ export function TimerBox({
           ...(mode === "drill" ? {} : { mode }),
           ...(scramble ? { scramble } : {}),
           ...(splits.length ? { splits } : {}),
-          ...(dnf ? { penalty: "DNF" as const } : {}),
+          ...(penalty ? { penalty } : {}),
         });
         onDone();
       }}

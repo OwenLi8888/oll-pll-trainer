@@ -196,6 +196,10 @@ function Solving({ cases, settings }: { cases: Case[]; settings: TrainerSettings
           {check("Show time while solving", settings.showTime, () =>
             set({ showTime: !settings.showTime }),
           )}
+          {!ofCase &&
+            check("15 second inspection", settings.inspection, () =>
+              set({ inspection: !settings.inspection }),
+            )}
           {info.stages.length > 1 &&
             check(`Time each stage: ${info.stages.join(", ")}`, settings.splitStages, () =>
               set({ splitStages: !settings.splitStages }),

@@ -996,6 +996,53 @@ test("timer page: big time, scramble on top, session on the left", async ({ page
   await expect(list.getByRole("button", { name: "16.90+" })).toBeVisible();
 });
 
+test("inspection before a solve, with a penalty for starting late", async ({ page }) => {
+  test.slow();
+  await login(page);
+  await page.goto(`${PRIVATE}/timer`);
+  await page.getByLabel("15 second inspection").check();
+  const timer = page.getByTestId("timer");
+  const text = page.getByTestId("timer-text");
+  const phase = (p: string) => expect(timer).toHaveAttribute("data-phase", p);
+  await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+
+  await page.keyboard.press("Space");
+  await phase("inspecting");
+  await expect(text).toHaveText(/^1[45]$/);
+  await expect(page.getByTestId("left-panel")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await phase("idle");
+  await expect(page.getByTestId("left-panel")).toBeVisible();
+
+  await page.keyboard.press("Space");
+  await phase("inspecting");
+  await page.keyboard.press("Space"); // too short to start
+  await phase("inspecting");
+  await page.keyboard.down("Space");
+  await phase("ready");
+  await expect(text).toHaveText(/^1\d$/); // still counting
+  await page.keyboard.up("Space");
+  await phase("running");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("last-solve")).toContainText(/Last: 0\.\d\d$|Last: 0\.\d\d\D/);
+  await expect(text).not.toContainText("+");
+
+  await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await phase("idle");
+  await page.keyboard.press("Space");
+  await expect(text).toHaveText("+2", { timeout: 17000 });
+  await page.keyboard.down("Space");
+  await phase("ready");
+  await page.keyboard.up("Space");
+  await phase("running");
+  await page.keyboard.press("Space");
+  await expect(text).toHaveText(/^2\.\d\d\+$/);
+  // Not for OLL and PLL, where seeing the case is the point.
+  await page.getByRole("button", { name: "PLL", exact: true }).click();
+  await expect(page.getByLabel("15 second inspection")).toHaveCount(0);
+});
+
 test("each press in a full solve ends a stage", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/timer`);

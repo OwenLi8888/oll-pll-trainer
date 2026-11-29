@@ -7,6 +7,8 @@ import {
   compareValues,
   formatResult,
   formatSolve,
+  inspectionPenalty,
+  inspectionText,
   meanOf,
   progress,
   resultOf,
@@ -83,6 +85,11 @@ describe("statistics", () => {
     ]);
     expect(rows.map((r) => r.share)).toEqual([0.3, 0.7]);
     expect(stageStats([], ["Cross"])[0]).toMatchObject({ count: 0, best: null, share: null });
+  });
+  it("counts inspection down and penalizes a late start", () => {
+    expect([0, 1, 14001, 14999, 15000].map(inspectionText)).toEqual(["15", "15", "1", "1", "1"]);
+    expect([15001, 17000, 17001].map(inspectionText)).toEqual(["+2", "+2", "DNF"]);
+    expect([0, 15000, 15001, 17000, 17001].map(inspectionPenalty)).toEqual([undefined, undefined, "+2", "+2", "DNF"]);
   });
   it("formats and sorts", () => {
     expect(formatResult(12345)).toBe("12.34");

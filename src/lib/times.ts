@@ -30,6 +30,16 @@ export const newId = () =>
 export const solveMode = (s: Pick<Solve, "mode">): Mode => s.mode ?? "drill";
 export const solveStamp = (s: Solve) => s.editedAt ?? s.at;
 
+const INSPECTION_MS = 15000;
+const LATE_MS = 2000;
+
+/** What starting after this much inspection costs. */
+export const inspectionPenalty = (ms: number): Penalty | undefined =>
+  ms > INSPECTION_MS + LATE_MS ? "DNF" : ms > INSPECTION_MS ? "+2" : undefined;
+/** What the clock shows during inspection: seconds left, then the penalty. */
+export const inspectionText = (ms: number): string =>
+  inspectionPenalty(ms) ?? String(Math.max(1, Math.ceil((INSPECTION_MS - ms) / 1000)));
+
 /** Infinity means DNF. null means there are not enough solves. */
 export type Result = number | null;
 

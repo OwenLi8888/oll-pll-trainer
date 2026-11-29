@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatResult, formatSolve, MAX_SOLVE_MS, type Solve } from "@/lib/times";
+import {
+  formatResult,
+  formatSolve,
+  inspectionPenalty,
+  inspectionText,
+  MAX_SOLVE_MS,
+  type Penalty,
+  type Solve,
+} from "@/lib/times";
 
-type Phase = "idle" | "holding" | "ready" | "running" | "stopped";
+type Phase = "idle" | "inspecting" | "holding" | "ready" | "running" | "stopped";
 
 const HOLD_MS = 300;
 // Ignores the rest of the tap or key press that stopped the timer.
@@ -14,6 +22,7 @@ const NO_STAGES: string[] = [];
 
 const HINT: Record<Phase, string> = {
   idle: "Hold space or this box, let go to start",
+  inspecting: "Hold when you are ready. Esc cancels.",
   holding: "Keep holding",
   ready: "Let go to start",
   running: "", // nothing under the clock during a solve
@@ -21,6 +30,7 @@ const HINT: Record<Phase, string> = {
 };
 const COLOR: Record<Phase, string> = {
   idle: "",
+  inspecting: "",
   holding: "text-muted-foreground",
   ready: "text-primary",
   running: "",
@@ -33,6 +43,7 @@ export function SolveTimer({
   showTime,
   enabled,
   stages = NO_STAGES,
+  inspection = false,
   onSolve,
   onActive,
   onRunning,
@@ -46,8 +57,10 @@ export function SolveTimer({
   enabled: boolean;
   /** With two or more, each press ends one and the last ends the solve. */
   stages?: string[];
+  /** The first press starts 15 seconds of inspection. */
+  inspection?: boolean;
   /** `splits` are the ms spent on each finished stage. */
-  onSolve: (ms: number, dnf: boolean, splits: number[]) => void;
+  onSolve: (ms: number, penalty: Penalty | undefined, splits: number[]) => void;
   /** Told when a solve is about to start or running, and when it is over. */
   onActive?: (active: boolean) => void;
   /** Told when the clock itself starts and stops. */
@@ -63,12 +76,15 @@ export function SolveTimer({
   const onSolveRef = useRef(onSolve);
   const enabledRef = useRef(enabled);
   const stagesRef = useRef(stages);
+  const inspectionRef = useRef(inspection);
+  const [inspected, setInspected] = useState<number | null>(null); // ms so far
   useEffect(() => {
     onSolveRef.current = onSolve;
     enabledRef.current = enabled;
     stagesRef.current = stages;
-  }, [onSolve, enabled, stages]);
-  const active = phase === "ready" || phase === "running";
+    inspectionRef.current = inspection;
+  }, [onSolve, enabled, stages, inspection]);
+  const active = phase === "ready" || phase === "running" || inspected !== null;
   useEffect(() => {
     onActive?.(active);
     return () => onActive?.(false);
@@ -84,6 +100,23 @@ export function SolveTimer({
     let current: Phase = "idle";
     let startedAt = 0;
     let ends: number[] = [];
+    let inspectStart: number | null = null;
+    let opening = false; // the press that began the inspection is still down
+    let late: Penalty | undefined;
+    let ticker: ReturnType<typeof setInterval> | undefined;
+    const endInspection = () => {
+      clearInterval(ticker);
+      inspectStart = null;
+      setInspected(null);
+    };
+    const inspect = () => {
+      const from = performance.now();
+      inspectStart = from;
+      opening = true;
+      setInspected(0);
+      ticker = setInterval(() => setInspected(performance.now() - from), 100);
+      go("inspecting");
+    };
     let wait: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     const go = (p: Phase) => {
@@ -94,14 +127,20 @@ export function SolveTimer({
       setShown(performance.now() - startedAt);
       frame = requestAnimationFrame(tick);
     };
+    /** Letting go early goes back to inspecting, if that is where it came from. */
     const abort = () => {
       clearTimeout(wait);
       cancelAnimationFrame(frame);
-      go("idle");
+      go(inspectStart === null ? "idle" : "inspecting");
     };
     const press = (dnf = false) => {
       if (current === "idle") {
         if (!enabledRef.current) return;
+        if (inspectionRef.current) return inspect();
+        late = undefined;
+        go("holding");
+        wait = setTimeout(() => go("ready"), HOLD_MS);
+      } else if (current === "inspecting") {
         go("holding");
         wait = setTimeout(() => go("ready"), HOLD_MS);
       } else if (current === "running") {
@@ -119,14 +158,19 @@ export function SolveTimer({
         wait = setTimeout(() => go("idle"), SETTLE_MS);
         if (ms <= MAX_SOLVE_MS) {
           const splits = ends.map((end, i) => end - (ends[i - 1] ?? 0));
-          onSolveRef.current(ms, dnf, splits);
+          onSolveRef.current(ms, dnf ? "DNF" : late, splits);
         }
       }
     };
     const release = () => {
-      if (current === "holding") abort();
+      if (opening) opening = false;
+      else if (current === "holding") abort();
       else if (current === "ready") {
         startedAt = performance.now();
+        if (inspectStart !== null) {
+          late = inspectionPenalty(startedAt - inspectStart);
+          endInspection();
+        }
         setShown(0);
         ends = [];
         setMarks(ends);
@@ -150,6 +194,13 @@ export function SolveTimer({
         return;
       }
       if (!enabledRef.current && current === "idle") return; // keys belong to something else
+      if (e.key === "Escape" && inspectStart !== null) {
+        e.preventDefault();
+        endInspection();
+        opening = false;
+        abort();
+        return;
+      }
       if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -169,6 +220,7 @@ export function SolveTimer({
     window.addEventListener("blur", onBlur);
     return () => {
       clearTimeout(wait);
+      clearInterval(ticker);
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
@@ -186,9 +238,11 @@ export function SolveTimer({
         : staged
           ? stages[Math.min(marks.length, stages.length - 1)]
           : "Solving"
-      : armed || !last
-        ? "0.00"
-        : formatSolve(last);
+      : inspected !== null
+        ? inspectionText(inspected)
+        : armed || !last
+          ? "0.00"
+          : formatSolve(last);
   return (
     <div className={`flex flex-col items-center gap-1 ${large ? "h-full" : ""}`}>
       {/* While timing, the whole screen is the stop button. */}
