@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { logout, useStore, type SyncStatus } from "@/lib/store";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { useStore, type SyncStatus } from "@/lib/store";
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
   loading: "Loading",
@@ -20,17 +22,19 @@ function NavBar({ path }: { path: string }) {
     ["/train", "Train"],
     ["/timer", "Timer"],
     ["/times", "Times"],
-    ...(canWrite ? [["/import", "Import"], ["/settings", "Settings"]] : []),
+    ...(canWrite ? [["/settings", "Settings"]] : []),
   ];
+  // Importing is reached from Settings.
+  const current = path.startsWith("/import") ? "/settings" : path;
   return (
-    <header className="border-b border-border bg-card">
-      <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
+    <header className="border-b bg-background">
+      <nav className="flex h-12 items-center gap-6 px-6 text-sm">
         {links.map(([href, text]) => (
           <Link
             key={href}
             href={href}
-            aria-current={path.startsWith(href) ? "page" : undefined}
-            className="py-2 font-medium text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:underline-offset-8"
+            aria-current={current.startsWith(href) ? "page" : undefined}
+            className="flex h-full items-center border-b-2 border-transparent font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
           >
             {text}
           </Link>
@@ -38,17 +42,14 @@ function NavBar({ path }: { path: string }) {
         <span className="ml-auto text-xs text-muted-foreground" role="status">
           {SYNC_TEXT[sync]}
         </span>
-        {canWrite ? (
-          <button className="btn" onClick={() => void logout()}>
-            Log out
-          </button>
-        ) : (
-          sync !== "loading" && (
-            <Link className="btn" href="/login" prefetch={false}>
+        {!canWrite && sync !== "loading" && (
+          <Button asChild variant="outline">
+            <Link href="/login" prefetch={false}>
               Log in
             </Link>
-          )
+          </Button>
         )}
+        <ThemeToggle />
       </nav>
     </header>
   );

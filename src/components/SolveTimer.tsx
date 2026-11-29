@@ -197,7 +197,7 @@ export function SolveTimer({
             ? "panel min-h-24"
             : active
               ? "@container fixed inset-0 z-10 bg-background" // alone, in the middle of the screen
-              : "@container min-h-48 grow"
+              : "@container min-h-32 grow"
         } ${COLOR[phase]}`}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
@@ -213,7 +213,7 @@ export function SolveTimer({
           // Sized so any result fits the width, and the height of a short window.
           style={
             large
-              ? { fontSize: `min(15rem, 28dvh, ${Math.round(135 / Math.max(text.length, 5))}cqw)` }
+              ? { fontSize: `min(15rem, 22dvh, ${Math.round(135 / Math.max(text.length, 5))}cqw)` }
               : undefined
           }
           data-testid="timer-text"

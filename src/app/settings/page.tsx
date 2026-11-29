@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { parseState } from "@/lib/state";
 import { importBackup, logout, useStore } from "@/lib/store";
@@ -62,6 +63,12 @@ export default function SettingsPage() {
           </label>
         </div>
         {message && <p role="status">{message}</p>}
+      </section>
+      <section className="panel flex flex-col items-start gap-3">
+        <h2 className="font-semibold">Algs</h2>
+        <Link href="/import" className="btn">
+          Import algs
+        </Link>
       </section>
       <section className="panel flex flex-col items-start gap-3">
         <h2 className="font-semibold">Session</h2>

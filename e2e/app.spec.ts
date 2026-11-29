@@ -67,6 +67,7 @@ test("login cookie, rate limit and logout", async ({ page, request }) => {
   expect(cookie.toLowerCase()).toContain("samesite=lax");
 
   await login(page);
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login/);
   await page.goto(`${PRIVATE}/algs`);
@@ -150,6 +151,23 @@ test("clicking a cube rotates it and the angle is kept everywhere", async ({ pag
   await other.getByRole("button", { name: "Clockwise", exact: true }).click();
   await expect(shown).toHaveAttribute("data-turns", "0");
   await expect(shown).toHaveText(/^R U2/);
+});
+
+test("theme follows the system until it is switched", async ({ page }) => {
+  const dark = () => page.locator("html.dark");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await login(page);
+  await expect(dark()).toHaveCount(1);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(dark()).toHaveCount(0);
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await expect(dark()).toHaveCount(1);
+  await page.reload();
+  await expect(dark()).toHaveCount(1); // remembered
+  for (const name of ["Library", "Train", "Timer", "Times", "Settings"])
+    await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(page.locator("header").getByRole("link")).toHaveCount(5);
+  expect((await page.locator("header").boundingBox())!.height).toBe(49);
 });
 
 test("the box switches status, except the cube and the edit link", async ({ page }) => {
