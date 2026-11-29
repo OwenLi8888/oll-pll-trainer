@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
 import { SortTable, type Column } from "@/components/SortTable";
 import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { weakest } from "@/lib/practice";
 import { activeAlg, type TimedSolve } from "@/lib/state";
-import { editCases, useStore } from "@/lib/store";
+import { editCases, saveTrainer, useStore } from "@/lib/store";
 import {
   averages,
   averageOf,
@@ -22,8 +24,8 @@ import {
 } from "@/lib/times";
 import { STATUSES, type Case, type Status } from "@/lib/types";
 
-type Tab = "Solves" | "By case" | "By session";
-const TABS: Tab[] = ["Solves", "By case", "By session"];
+const TABS = ["Solves", "By case", "By session", "Weak cases"] as const;
+type Tab = (typeof TABS)[number];
 
 type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
 type CaseRow = { c: Case; stats: Summary };
@@ -224,7 +226,9 @@ export default function TimesPage() {
           </button>
         ))}
       </div>
-      {tab !== "By session" && shown.length === 0 ? (
+      {tab === "Weak cases" ? (
+        <WeakCases solves={shown} />
+      ) : tab !== "By session" && shown.length === 0 ? (
         <p className="text-muted">
           No times here yet. Turn on the solve timer on the{" "}
           <Link href="/train" className="underline">
@@ -262,6 +266,51 @@ export default function TimesPage() {
         />
       )}
     </main>
+  );
+}
+
+/** Judged on the solves that match the filters above. */
+function WeakCases({ solves }: { solves: TimedSolve[] }) {
+  const { cases, canWrite, trainerSettings } = useStore();
+  const router = useRouter();
+  const [openedAt] = useState(() => Date.now());
+  const weak = useMemo(() => weakest(cases, solves, openedAt), [cases, solves, openedAt]);
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  if (weak.length === 0)
+    return (
+      <p className="text-muted">
+        Nothing weak yet. A case is listed once it has at least two times and they are slow, uneven,
+        failed or old.
+      </p>
+    );
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <ol className="flex flex-col gap-2" data-testid="weak">
+        {weak.map((n) => {
+          const c = byId.get(n.id)!;
+          return (
+            <li key={n.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <Link href={`/algs/${c.id}`} prefetch={false} className="font-medium underline">
+                {caseName(c)}
+              </Link>
+              <StatusChip status={c.status} name={c.displayName} />
+              <span className="text-muted">{n.reason}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {canWrite && (
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            saveTrainer({ ...trainerSettings, only: weak.map((n) => n.id) });
+            router.push("/train");
+          }}
+        >
+          Practise these
+        </button>
+      )}
+    </div>
   );
 }
 

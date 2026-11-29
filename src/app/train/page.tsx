@@ -40,6 +40,7 @@ export default function TrainPage() {
     settings.sets,
     settings.statuses,
     settings.groups,
+    settings.only,
     settings.smart,
   ]);
   return (
@@ -66,18 +67,26 @@ export default function TrainPage() {
             Solve timer
           </label>
         )}
-          {canWrite && settings.timer && (
-            <label className="flex min-h-9 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-5"
-                checked={settings.showTime}
-                onChange={() => saveTrainer({ ...settings, showTime: !settings.showTime })}
-              />
-              Show time while solving
-            </label>
-          )}
+        {canWrite && settings.timer && (
+          <label className="flex min-h-9 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={settings.showTime}
+              onChange={() => saveTrainer({ ...settings, showTime: !settings.showTime })}
+            />
+            Show time while solving
+          </label>
+        )}
       </div>
+      {settings.only.length > 0 && (
+        <p className="flex flex-wrap items-center justify-center gap-2 text-sm" data-testid="only">
+          {`Practising ${settings.only.length} picked cases. The filters below are off.`}
+          <button className="btn" onClick={() => saveTrainer({ ...settings, only: [] })}>
+            Use filters again
+          </button>
+        </p>
+      )}
       <Session
         key={poolKey}
         cases={cases}

@@ -113,6 +113,8 @@ describe("trainer", () => {
     expect(n({ statuses: ["green"] })).toBe(1);
     expect(n({ statuses: [] })).toBe(0);
     expect(n({ groups: ["OLL: Dot"] })).toBe(8);
+    expect(n({ only: ["PLL-T", "OLL-1"], sets: [], statuses: [] })).toBe(2);
+    expect(cleanTrainerSettings({ only: ["PLL-T", "bad", 3] }).only).toEqual(["PLL-T"]);
   });
   it("shows every case once per round without a back to back repeat", () => {
     const ids = SEED.map((c) => c.id);

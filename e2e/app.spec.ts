@@ -352,6 +352,29 @@ test("smart practice picks without repeats and says why", async ({ page }) => {
   await expect(progress).toHaveText("1 / 1 in this round");
 });
 
+test("weak cases can be practised", async ({ page }) => {
+  await login(page);
+  const at = new Date().toISOString();
+  const solves = Object.fromEntries(
+    ["PLL-T", "PLL-E", "PLL-F"].flatMap((caseId, c) =>
+      [0, 1, 2].map((i) => [`s${c}${i}`, { caseId, sessionId: "default", ms: c === 1 ? 5000 : 1000, at }]),
+    ),
+  );
+  const put = await page.request.put(`${PRIVATE}/api/state`, {
+    data: { version: 1, cases: {}, solves },
+  });
+  expect(put.ok()).toBe(true);
+  await page.goto(`${PRIVATE}/times`);
+  await page.getByRole("button", { name: "Weak cases" }).click();
+  await expect(page.getByTestId("weak").getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByTestId("weak")).toContainText(/PLL E.*slow: 5\.0 s/);
+  await page.getByRole("button", { name: "Practise these" }).click();
+  await expect(page.getByTestId("only")).toContainText("Practising 1 picked cases");
+  await expect(page.getByTestId("stage")).toHaveAttribute("data-case", "PLL-E");
+  await page.getByRole("button", { name: "Use filters again" }).click();
+  await expect(page.getByTestId("progress")).toHaveText("1 / 78 in this round");
+});
+
 test("import preview and backup round trip", async ({ page }) => {
   await login(page);
   await page.goto(`${PRIVATE}/import`);

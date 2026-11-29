@@ -104,6 +104,21 @@ export function needs(cases: Case[], solves: TimedSolve[], now: number): Map<str
   return new Map(cases.map((c) => [c.id, needFor(c, forms.get(c.id), averages[c.set], now)]));
 }
 
+/**
+ * The cases your times say are weakest, worst first. Status does not count here, and a case
+ * needs at least two solves and a real problem to be listed.
+ */
+export function weakest(cases: Case[], solves: TimedSolve[], now: number, limit = 10): Need[] {
+  const forms = formByCase(solves);
+  const averages = setAverages(cases, forms);
+  return cases
+    .filter((c) => (forms.get(c.id)?.count ?? 0) >= 2)
+    .map((c) => needFor({ ...c, status: "green" }, forms.get(c.id), averages[c.set], now))
+    .filter((n) => n.weight > 1)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, limit);
+}
+
 /** Weighted pick. Never `avoid`, unless it is the only choice. */
 export function pickCase(
   pool: string[],

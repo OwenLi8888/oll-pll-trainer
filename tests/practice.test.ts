@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formByCase, needs, pickCase } from "@/lib/practice";
+import { formByCase, needs, pickCase, weakest } from "@/lib/practice";
 import { buildCases, emptyState, type TimedSolve } from "@/lib/state";
 import type { Penalty } from "@/lib/times";
 import type { Status } from "@/lib/types";
@@ -54,6 +54,21 @@ describe("smart practice", () => {
   it("looks at recent solves only", () => {
     const form = formByCase([...times("PLL-T", 9000, 20), ...times("PLL-T", 1000, 12)]).get("PLL-T")!;
     expect([form.count, form.mean]).toEqual([32, 1000]);
+  });
+  it("lists the weakest first, only with evidence", () => {
+    const cases = withStatus({ "PLL-F": "yellow" });
+    const solves = [
+      ...times("PLL-T", 1000),
+      ...times("PLL-E", 4000),
+      ...times("PLL-V", 2500),
+      ...times("PLL-Y", 1000),
+      solve("PLL-F", 60000),
+    ];
+    // F has only one solve, so it is not listed, but its time counts toward the average.
+    expect(weakest(cases, solves.slice(0, -1), NOW).map((n) => n.id)).toEqual(["PLL-E", "PLL-V"]);
+    expect(weakest(cases, solves.slice(0, -1), NOW, 1)).toHaveLength(1);
+    expect(weakest(cases, solves, NOW).map((n) => n.id)).not.toContain("PLL-F");
+    expect(weakest(cases, [], NOW)).toEqual([]);
   });
   it("picks by weight and does not repeat", () => {
     const w = needs(withStatus({ "PLL-T": "yellow" }), [], NOW);

@@ -5,6 +5,8 @@ export type TrainerSettings = {
   sets: CaseSet[];
   statuses: Status[];
   groups: string[]; // "OLL: Dot"; empty means every group
+  /** Case ids to drill instead of using the filters above. Empty means use the filters. */
+  only: string[];
   mode: "auto" | "manual";
   seconds: number;
   /** best: the saved angle with no extra U moves. random: turned from there. */
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   sets: ["OLL", "PLL"],
   statuses: ["white", "yellow", "green"],
   groups: [],
+  only: [],
   mode: "manual",
   seconds: 8,
   orientation: "random",
@@ -66,6 +69,11 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     groups: Array.isArray(raw.groups)
       ? raw.groups.filter((g): g is string => typeof g === "string").slice(0, 50).map((g) => g.slice(0, 60))
       : d.groups,
+    only: Array.isArray(raw.only)
+      ? raw.only
+          .filter((id): id is string => typeof id === "string" && /^(OLL|PLL)-\w{1,3}$/.test(id))
+          .slice(0, 78)
+      : d.only,
     mode: raw.mode === "auto" || raw.mode === "manual" ? raw.mode : d.mode,
     seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds * 100) / 100)),
     orientation:
@@ -86,9 +94,11 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
 }
 
 export const inPool = (c: Case, s: TrainerSettings) =>
-  s.sets.includes(c.set) &&
-  s.statuses.includes(c.status) &&
-  (s.groups.length === 0 || s.groups.includes(groupKey(c)));
+  s.only.length
+    ? s.only.includes(c.id)
+    : s.sets.includes(c.set) &&
+      s.statuses.includes(c.status) &&
+      (s.groups.length === 0 || s.groups.includes(groupKey(c)));
 
 /** A shuffled round of ids. Never starts with `avoidFirst`, so rounds do not repeat back to back. */
 export function shuffleBag(ids: string[], avoidFirst?: string, random = Math.random): string[] {
