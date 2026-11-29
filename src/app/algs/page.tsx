@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CubeView } from "@/components/CubeView";
-import { STATUS_LABEL, StatusChip } from "@/components/StatusChip";
+import { nextStatus, STATUS_CARD, STATUS_LABEL } from "@/components/StatusChip";
 import { algFrom, aufOf } from "@/lib/cube";
 import { activeAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
@@ -32,11 +32,6 @@ export default function LibraryPage() {
           [c.displayName, c.jpermName, c.id].some((t) => t.toLowerCase().includes(q))),
     );
   }, [cases, set, status, group, query]);
-
-  function setBulk(next: Status) {
-    if (window.confirm(`Mark ${shown.length} shown cases as "${STATUS_LABEL[next]}"?`))
-      editCases(shown.map((c) => c.id), { status: next });
-  }
 
   return (
     <main className="mx-auto max-w-6xl p-4">
@@ -101,29 +96,40 @@ export default function LibraryPage() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">{shown.length} shown</span>
-        {canWrite && group !== "all" && shown.length > 0 && (
-          <>
-            <span className="ml-2">Mark all shown:</span>
-            {STATUSES.map((s) => (
-              <button key={s} className="btn" onClick={() => setBulk(s)}>
-                {STATUS_LABEL[s]}
-              </button>
-            ))}
-          </>
-        )}
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+        <span>{shown.length} shown</span>
+        {canWrite && <span>Click a cube to rotate it. Click the rest of the box to switch status.</span>}
+        <span className="flex flex-wrap gap-3">
+          {STATUSES.map((s) => (
+            <span key={s} className="flex items-center gap-1">
+              <span className={`inline-block size-4 rounded border-2 ${STATUS_CARD[s]}`} />
+              {STATUS_LABEL[s]}
+            </span>
+          ))}
+        </span>
       </div>
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {shown.map((c) => (
-          <li key={c.id} data-testid={c.id} className="panel flex flex-col gap-2 p-3">
+          // The whole box switches status. The cube and the edit link inside it do their own thing.
+          <li
+            key={c.id}
+            data-testid={c.id}
+            data-status={c.status}
+            className={`flex flex-col gap-2 rounded-xl border-2 p-3 ${STATUS_CARD[c.status]} ${canWrite ? "cursor-pointer select-none" : ""}`}
+            onClick={
+              canWrite ? () => editCases([c.id], { status: nextStatus(c.status) }) : undefined
+            }
+          >
             <button
               className="mx-auto w-full max-w-40 cursor-pointer disabled:cursor-default"
               disabled={!canWrite}
               aria-label={`Rotate ${c.displayName} clockwise`}
               data-turns={c.turns}
-              onClick={() => editCases([c.id], { turns: (c.turns + 1) % 4 })}
+              onClick={(e) => {
+                e.stopPropagation();
+                editCases([c.id], { turns: (c.turns + 1) % 4 });
+              }}
             >
               <CubeView
                 set={c.set}
@@ -134,20 +140,27 @@ export default function LibraryPage() {
                 label={`${c.displayName} picture`}
               />
             </button>
-            <Link href={`/algs/${c.id}`} prefetch={false} className="flex flex-col gap-2">
-              <span className="flex items-baseline justify-between gap-2">
+            {/* Its click reaches the box, so this is what makes the box work from a keyboard. */}
+            <button
+              className="flex grow cursor-pointer flex-col gap-2 text-left disabled:cursor-default"
+              disabled={!canWrite}
+              aria-label={`${c.displayName}: ${STATUS_LABEL[c.status]}. Change status`}
+            >
+              <span className="flex w-full items-baseline justify-between gap-2">
                 <span className="font-semibold">{c.displayName}</span>
-                <span className="text-xs text-muted">{`${c.set} #${c.number}`}</span>
+                <span className="text-xs">{`${c.set} #${c.number}`}</span>
               </span>
               <span className="alg">{algFrom(activeAlg(c), aufOf(c.turns))}</span>
+            </button>
+            <Link
+              href={`/algs/${c.id}`}
+              prefetch={false}
+              className="self-end text-xs underline"
+              aria-label={`Open ${c.displayName}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {canWrite ? "Edit" : "Open"}
             </Link>
-            <span className="mt-auto pt-1">
-              <StatusChip
-                status={c.status}
-                name={c.displayName}
-                onChange={canWrite ? (s) => editCases([c.id], { status: s }) : undefined}
-              />
-            </span>
           </li>
         ))}
       </ul>

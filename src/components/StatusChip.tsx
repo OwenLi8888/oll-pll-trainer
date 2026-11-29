@@ -12,6 +12,12 @@ export const STATUS_STYLE: Record<Status, string> = {
   yellow: "bg-yellow-300 text-yellow-950 border-yellow-500",
   green: "bg-green-600 text-white border-green-700",
 };
+/** Colors for a whole library box. */
+export const STATUS_CARD: Record<Status, string> = {
+  white: "bg-white text-zinc-900 border-zinc-300",
+  yellow: "bg-yellow-200 text-yellow-950 border-yellow-500",
+  green: "bg-green-300 text-green-950 border-green-700",
+};
 export const nextStatus = (s: Status) => STATUSES[(STATUSES.indexOf(s) + 1) % STATUSES.length];
 
 export function StatusChip({

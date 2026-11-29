@@ -46,7 +46,11 @@ test("public site is read only", async ({ page, request }) => {
   expect((await request.get(`${PUBLIC}/settings`, { maxRedirects: 0 })).status()).toBe(307);
   await page.goto(`${PUBLIC}/algs`);
   await expect(page.getByText("Read only")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Change status/ })).toHaveCount(0);
+  for (const name of [/Change status/, /Rotate/])
+    await expect(page.getByRole("button", { name }).first()).toBeDisabled();
+  const readOnlyCard = page.getByTestId("OLL-1");
+  await readOnlyCard.click({ position: { x: 4, y: 4 } });
+  await expect(readOnlyCard).toHaveAttribute("data-status", "white");
   await page.goto(`${PUBLIC}/algs/PLL-T`);
   await expect(page.getByText("Read only")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save alg" })).toHaveCount(0);
@@ -102,7 +106,7 @@ test("edits survive refresh and reach a second device", async ({ page, browser }
 
   const other = await browser.newPage();
   await login(other);
-  await expect(other.getByTestId("PLL-T")).toContainText("Learned");
+  await expect(other.getByTestId("PLL-T")).toHaveAttribute("data-status", "green");
   await expect(other.getByTestId("PLL-T")).toContainText("U R U R'");
 });
 
@@ -127,6 +131,25 @@ test("clicking a cube rotates it and the angle is kept everywhere", async ({ pag
   await expect(other.getByTestId("angle-alg")).toHaveText(/^\(U\) R U2/);
   await other.getByRole("button", { name: "U", exact: true }).click();
   await expect(other.getByTestId("angle-alg")).toHaveText(/^R U2/);
+});
+
+test("the box switches status, except the cube and the edit link", async ({ page }) => {
+  await login(page);
+  const card = page.getByTestId("OLL-5");
+  for (const name of ["Don't know", "Learning", "Learned"])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await card.click({ position: { x: 4, y: 4 } }); // the edge of the box
+  await expect(card).toHaveAttribute("data-status", "yellow");
+  await card.getByText("OLL 5", { exact: true }).click();
+  await expect(card).toHaveAttribute("data-status", "green");
+  await card.getByRole("button", { name: /Rotate/ }).click();
+  await expect(card).toHaveAttribute("data-status", "green");
+  await card.getByRole("button", { name: /Change status/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card).toHaveAttribute("data-status", "white");
+  await card.getByRole("link").click();
+  await expect(page).toHaveURL(/\/algs\/OLL-5$/);
+  await expect(page.getByRole("button", { name: "Don't know" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("trainer filters, shortcuts, timer and saved settings", async ({ page }) => {
