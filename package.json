@@ -1,0 +1,41 @@
+{
+  "name": "oll-pll-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "prepare": "node scripts/install-hooks.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "scrape": "tsx scripts/scrape-jperm.ts",
+    "validate": "tsx scripts/validate-seed.ts",
+    "secrets": "node scripts/check-secrets.mjs --tree",
+    "secrets:history": "node scripts/check-secrets.mjs --history",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@upstash/ratelimit": "^2.2.3",
+    "@upstash/redis": "^1.41.1",
+    "cubing": "^0.66.1",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}
