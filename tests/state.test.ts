@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ALGS, SEED, activeAlg, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
-import { DEFAULT_SETTINGS, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
+import { DEFAULT_SETTINGS, blockedBag, earnedGreen, groupKey, reviewIds, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
 const T2 = "2026-01-02T00:00:00.000Z";
@@ -118,6 +118,34 @@ describe("trainer", () => {
       expect(casesPerMinute(secondsFor(n))).toBe(n);
       expect(cleanTrainerSettings({ seconds: secondsFor(n) }).seconds).toBe(secondsFor(n));
     }
+  });
+  it("blocks by group only when asked", () => {
+    const cases = buildCases(emptyState());
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    const bag = blockedBag(cases);
+    expect([...bag].sort()).toEqual(cases.map((c) => c.id).sort());
+    const runs = bag.map((id) => groupKey(byId.get(id)!)).filter((g, i, a) => g !== a[i - 1]);
+    expect(new Set(runs).size).toBe(runs.length); // each group is one unbroken run
+    expect(DEFAULT_SETTINGS.blocked).toBe(false);
+    for (let i = 0; i < 30; i++) expect(blockedBag(cases, "PLL-T")[0]).not.toBe("PLL-T");
+  });
+  it("reviews learning cases and stale learned ones", () => {
+    const now = Date.parse(T1) + 10 * 86400000;
+    const at = (days: number) => new Date(now - days * 86400000).toISOString();
+    const seen = (lastAt: string) => ({ count: 1, since: 1, lastAt, updatedAt: lastAt });
+    const edit = (status: "white" | "yellow" | "green") => ({ status, updatedAt: T1 });
+    const cases = buildCases({
+      ...emptyState(),
+      cases: { "PLL-T": edit("yellow"), "PLL-E": edit("green"), "PLL-F": edit("green"), "PLL-V": edit("green"), "PLL-Y": edit("white") },
+      seen: { "PLL-T": seen(at(0)), "PLL-E": seen(at(8)), "PLL-F": seen(at(6)), "PLL-Y": seen(at(30)) },
+    });
+    expect(reviewIds(cases, now).sort()).toEqual(["PLL-E", "PLL-T", "PLL-V"]); // V was never seen
+  });
+  it("asks before green until the third showing in a row", () => {
+    const withSeen = (since: number) =>
+      buildCase(SEED[0], undefined, { count: 9, since, lastAt: T1, updatedAt: T1 });
+    expect([0, 1, 2, 3].map((n) => earnedGreen(withSeen(n)))).toEqual([false, false, true, true]);
+    expect(earnedGreen({ ...withSeen(0), status: "green" })).toBe(true);
   });
   it("picks only the orientations asked for", () => {
     const all = [0, 0.25, 0.5, 0.75, 0.999];

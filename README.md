@@ -91,6 +91,9 @@ httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not t
   neglected cases more often and says why it picked each one; it never repeats a case back to back.
   The gear (or G) opens every setting. Start (or S) hides the navigation bar and runs automatic
   cases; Esc or S ends it. The trainer fits the window without scrolling.
+  Cases are mixed unless Blocked by group is on. Review picks learning cases and learned ones not seen
+  for a week. Marking a case green asks first unless it came up three times without a step back. Each
+  round of three or more cases ends with a short summary.
 
 ## Timer
 

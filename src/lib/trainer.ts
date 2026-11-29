@@ -14,6 +14,7 @@ export type TrainerSettings = {
   orientation: "best" | "random";
   /** Quarter turns clockwise that random may pick. Empty means all. */
   turns: number[];
+  blocked: boolean; // one group at a time instead of mixed
   smart: boolean; // show cases that need practice more often
   showAlg: boolean;
   view: "3D" | "2D";
@@ -37,6 +38,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   seconds: 8,
   orientation: "random",
   turns: [0, 1, 2, 3],
+  blocked: false,
   smart: false,
   showAlg: false,
   view: "3D",
@@ -97,6 +99,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
           ? "best"
           : d.orientation,
     turns: pick(raw.turns, [0, 1, 2, 3], d.turns),
+    blocked: bool(raw.blocked, d.blocked),
     smart: bool(raw.smart, d.smart),
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
@@ -118,6 +121,33 @@ export const inPool = (c: Case, s: TrainerSettings) =>
     : s.sets.includes(c.set) &&
       s.statuses.includes(c.status) &&
       (s.groups.length === 0 || s.groups.includes(groupKey(c)));
+
+const REVIEW_DAYS = 7;
+
+/** Cases worth reviewing: the ones being learned, and learned ones not seen for a week. */
+export const reviewIds = (cases: Case[], now: number): string[] =>
+  cases
+    .filter(
+      (c) =>
+        c.status === "yellow" ||
+        (c.status === "green" &&
+          (!c.seen.lastAt || now - Date.parse(c.seen.lastAt) >= REVIEW_DAYS * 24 * 60 * 60 * 1000)),
+    )
+    .map((c) => c.id);
+
+const HONEST_SHOWINGS = 3;
+
+/** Whether a case has come up enough, with no step back in between, to be called learned. */
+export const earnedGreen = (c: Case): boolean =>
+  c.status === "green" || c.seen.since + 1 >= HONEST_SHOWINGS; // plus the showing on screen
+
+/** A round that finishes one group before the next. Groups and the cases in them are shuffled. */
+export function blockedBag(cases: Case[], avoidFirst?: string, random = Math.random): string[] {
+  const groups = new Map<string, string[]>();
+  for (const c of cases) groups.set(groupKey(c), [...(groups.get(groupKey(c)) ?? []), c.id]);
+  const order = shuffleBag([...groups.keys()], undefined, random);
+  return order.flatMap((g, i) => shuffleBag(groups.get(g)!, i === 0 ? avoidFirst : undefined, random));
+}
 
 /** Cases that OLL or PLL scrambles may give. Groups of the other set do not count. */
 export function inScramblePool(c: Case, mode: "oll" | "pll", s: TrainerSettings): boolean {

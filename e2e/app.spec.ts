@@ -298,6 +298,8 @@ test("trainer filters, shortcuts, pace and saved settings", async ({ page }) => 
     else await stage.click();
   }
   expect(seen.size).toBe(21);
+  await expect(page.getByTestId("summary")).toContainText("21 cases seen");
+  await page.keyboard.press("Space");
   await expect(progress).toHaveText("1 / 21");
 
   // The shortcut hint shows once.
@@ -561,6 +563,63 @@ test("trainer shows only the cube, and nothing scrolls", async ({ page }) => {
   await expect(nav).toBeHidden();
   await page.goBack();
   await expect(nav).toBeVisible(); // leaving brings it back
+});
+
+test("honest green, round summary, review and blocked practice", async ({ page }) => {
+  await login(page);
+  for (const id of ["OLL-1", "OLL-2", "OLL-3"])
+    await page.getByTestId(id).click({ position: { x: 4, y: 4 } }); // learning
+  await page.goto(`${PRIVATE}/train`);
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByText("Mixed practice feels harder but sticks better.")).toBeVisible();
+    await sheet.getByRole("button", { name: "Review (3)" }).click();
+    await expect(sheet.getByTestId("matching")).toHaveText("3 cases match");
+  });
+  const progress = page.getByTestId("progress");
+  const stage = page.getByTestId("stage");
+  const anyway = page.getByRole("button", { name: "Mark green anyway?" });
+  await expect(progress).toHaveText("1 / 3");
+
+  // First showing: green needs a second press. Moving on forgets the question.
+  await page.keyboard.press("3");
+  await expect(anyway).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(anyway).toHaveCount(0);
+  await page.keyboard.press("3");
+  await anyway.click();
+  await expect(page.getByText(/→ Learned/)).toBeVisible();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("2"); // a step back, so this one starts over
+  const steppedBack = await stage.getAttribute("data-case");
+  await page.keyboard.press("Space");
+  const summary = page.getByTestId("summary");
+  await expect(summary).toContainText("3 cases seen");
+  await expect(summary).toContainText("1 marked Learned");
+  await expect(summary).toContainText("1 marked Learning");
+  await expect(summary).toContainText("0 marked Don't know");
+  await page.getByRole("button", { name: "Next round" }).click();
+
+  // By the third showing in a row it is simply green.
+  for (let round = 2; round <= 3; round++) {
+    for (let i = 1; i <= 3; i++) {
+      await expect(progress).toHaveText(`${i} / 3`);
+      const id = await stage.getAttribute("data-case");
+      if (round === 3 && id !== steppedBack) {
+        await page.keyboard.press("3");
+        await expect(anyway).toHaveCount(0);
+      }
+      await page.keyboard.press("Space");
+    }
+    await expect(summary).toBeVisible();
+    await page.keyboard.press("Space");
+  }
+
+  await inSettings(page, async (sheet) => {
+    await sheet.getByRole("button", { name: "Use filters again" }).click();
+    await sheet.getByRole("tab", { name: "PLL" }).click();
+    await sheet.getByRole("switch", { name: "Blocked by group" }).click();
+  });
+  await expect(progress).toHaveText("1 / 21");
 });
 
 test("smart practice picks without repeats and says why", async ({ page }) => {

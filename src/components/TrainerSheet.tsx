@@ -37,6 +37,8 @@ type Props = {
   onChange: (s: TrainerSettings) => void;
   canWrite: boolean;
   matching: number;
+  /** Cases the Review preset would pick. */
+  review: string[];
   onStart: () => void;
 };
 
@@ -48,6 +50,7 @@ export function TrainerSheet({
   onChange,
   canWrite,
   matching,
+  review,
   onStart,
 }: Props) {
   const set = (patch: Partial<TrainerSettings>) => onChange({ ...settings, ...patch });
@@ -106,6 +109,14 @@ export function TrainerSheet({
                     value={settings.groups}
                     onChange={(groups) => set({ groups })}
                   />
+                  <Button
+                    variant="outline"
+                    disabled={review.length === 0}
+                    title="Learning, plus learned but not seen for a week"
+                    onClick={() => set({ only: review })}
+                  >
+                    {`Review (${review.length})`}
+                  </Button>
                 </div>
                 <StatusToggles
                   label="Statuses"
@@ -155,12 +166,18 @@ export function TrainerSheet({
             <Section title="Practice">
               <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
               {toggle("Smart practice", settings.smart, (smart) => set({ smart }))}
+              {toggle("Blocked by group", settings.blocked, (blocked) => set({ blocked }))}
               {toggle("Always show alg", settings.showAlg, (showAlg) => set({ showAlg }))}
               {toggle("3D view", settings.view === "3D", (on) => set({ view: on ? "3D" : "2D" }))}
               {canWrite && toggle("Solve timer", settings.timer, (timer) => set({ timer }))}
               {timing &&
                 toggle("Show time while solving", settings.showTime, (showTime) => set({ showTime }))}
               </div>
+              <p className="text-xs text-muted-foreground">
+                {settings.smart
+                  ? "Smart practice chooses each case, so blocking does not apply."
+                  : "Mixed practice feels harder but sticks better."}
+              </p>
             </Section>
           </div>
 

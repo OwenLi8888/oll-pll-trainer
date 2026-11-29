@@ -14,9 +14,18 @@ import { needs, pickCase } from "@/lib/practice";
 import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
 import { editCases, markSeen, saveTrainer, useStore } from "@/lib/store";
 import { solveMode } from "@/lib/times";
-import { inPool, shuffleBag, turnFor, type TrainerSettings } from "@/lib/trainer";
+import {
+  blockedBag,
+  earnedGreen,
+  inPool,
+  reviewIds,
+  shuffleBag,
+  turnFor,
+  type TrainerSettings,
+} from "@/lib/trainer";
 import { STATUSES, type Case, type Status } from "@/lib/types";
 
+const SUMMARY_MIN = 3; // a shorter round has nothing to sum up
 const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
@@ -25,6 +34,8 @@ export default function TrainPage() {
   const [open, setOpen] = useState(false); // the settings sheet
   const [sprint, setSprint] = useState(false);
   const [solving, setSolving] = useState(false);
+  const [openedAt] = useState(() => Date.now());
+  const review = useMemo(() => reviewIds(cases, openedAt), [cases, openedAt]);
   const pool = useMemo(() => cases.filter((c) => inPool(c, settings)), [cases, settings]);
 
   // The navigation bar lives outside this page.
@@ -45,6 +56,7 @@ export default function TrainPage() {
     settings.groups,
     settings.only,
     settings.smart,
+    settings.blocked,
   ]);
   return (
     <main className="relative h-[calc(100dvh-var(--nav-h))] overflow-hidden">
@@ -70,6 +82,7 @@ export default function TrainPage() {
         onChange={saveTrainer}
         canWrite={canWrite}
         matching={pool.length}
+        review={review}
         onStart={() => {
           setOpen(false);
           setSprint(true);
@@ -133,40 +146,65 @@ function Session({
   // Smart practice draws one case at a time, so each solve can change what comes next.
   const makeRound = useCallback(
     (step: number, avoid?: string) => {
-      if (!weights) return newRound(shuffleBag(poolIds, avoid), step);
+      if (!weights)
+        return newRound(
+          settings.blocked ? blockedBag(pool, avoid) : shuffleBag(poolIds, avoid),
+          step,
+        );
       const id = pickCase(poolIds, weights, avoid);
       return newRound(id ? [id] : [], step, id && weights.get(id)?.reason);
     },
-    [poolIds, weights],
+    [pool, poolIds, weights, settings.blocked],
   );
   const [round, setRound] = useState<Round>(() => makeRound(0));
   const [revealedStep, setRevealedStep] = useState(-1);
   const [paused, setPaused] = useState(false);
+  const [marks, setMarks] = useState<Record<string, Status>>({}); // this round, last one per case
+  const [summary, setSummary] = useState(false);
+  const [askGreen, setAskGreen] = useState(-1); // the step where green needs a second look
 
   const current = cases.find((c) => c.id === round.bag[round.index]);
   const currentId = current?.id;
   const timing = settings.timer && canWrite;
-  const auto = settings.mode === "auto" && !timing && sprint;
+  const auto = settings.mode === "auto" && !timing && sprint && !summary;
 
   const next = useCallback(() => {
+    if (summary) {
+      setSummary(false);
+      setMarks({});
+      setRound(makeRound(round.step + 1, round.bag[round.index]));
+      return;
+    }
     if (currentId && canWrite) markSeen(currentId);
-    setRound((r) => {
-      if (r.index + 1 < r.bag.length)
-        return { ...r, index: r.index + 1, random: Math.random(), preAuf: randomAuf(), step: r.step + 1 };
-      return makeRound(r.step + 1, r.bag[r.index]);
-    });
-  }, [makeRound, currentId, canWrite]);
+    if (round.index + 1 < round.bag.length)
+      setRound({
+        ...round,
+        index: round.index + 1,
+        random: Math.random(),
+        preAuf: randomAuf(),
+        step: round.step + 1,
+      });
+    else if (!weights && round.bag.length >= SUMMARY_MIN) setSummary(true);
+    else setRound(makeRound(round.step + 1, round.bag[round.index]));
+  }, [makeRound, round, summary, weights, currentId, canWrite]);
   const reveal = useCallback(
     () => setRevealedStep((s) => (s === round.step ? -1 : round.step)),
     [round.step],
   );
   const setStatus = useCallback(
     (status: Status) => {
-      if (!current || !canWrite) return;
+      if (!current || !canWrite || summary) return;
+      // A second press on the same case means it.
+      if (status === "green" && !earnedGreen(current) && askGreen !== round.step) {
+        setAskGreen(round.step);
+        return;
+      }
+      setAskGreen(-1);
+      setMarks((m) => ({ ...m, [current.id]: status }));
       editCases([current.id], { status });
       toast(`${caseName(current)} → ${STATUS_LABEL[status]}`, { id: "status", duration: 1500 });
     },
-    [current, canWrite],
+    [current, canWrite, summary, askGreen, round.step],
   );
 
   useEffect(() => {
@@ -177,8 +215,8 @@ function Session({
       const key = e.key.toLowerCase();
       if (e.key === " ") {
         e.preventDefault(); // also stops a focused button from firing
-        if (!timing) next();
-      } else if (key === "a") reveal();
+        if (!timing || summary) next();
+      } else if (key === "a" && !summary) reveal();
       else if (key === "p") setPaused((p) => !p);
       else if (key === "s") onSprint(!sprint);
       else if (key === "g") onSettings();
@@ -195,7 +233,7 @@ function Session({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [idle, next, reveal, setStatus, timing, sprint, onSprint, onSettings]);
+  }, [idle, next, reveal, setStatus, timing, summary, sprint, onSprint, onSettings]);
 
   const gear = (
     <Button
@@ -215,6 +253,28 @@ function Session({
         {gear}
         <p>No cases match these settings.</p>
         <Button onClick={onSettings}>Open settings</Button>
+      </section>
+    );
+
+  if (summary)
+    return (
+      <section
+        className="flex h-full flex-col items-center justify-center gap-6"
+        data-testid="summary"
+        data-sprint={sprint}
+      >
+        {gear}
+        <h2 className="text-2xl font-semibold">Round done</h2>
+        <p className="text-muted-foreground tabular-nums">{`${round.bag.length} cases seen`}</p>
+        <ul className="flex gap-8">
+          {[...STATUSES].reverse().map((s) => (
+            <li key={s} className="flex items-center gap-2 text-sm tabular-nums">
+              <StatusDot status={s} />
+              {`${Object.values(marks).filter((m) => m === s).length} marked ${STATUS_LABEL[s]}`}
+            </li>
+          ))}
+        </ul>
+        <Button onClick={next}>Next round</Button>
       </section>
     );
 
@@ -290,6 +350,14 @@ function Session({
               )}
             </div>
           )}
+          {askGreen === round.step && (
+            <button
+              className={`pointer-events-auto rounded-md bg-background px-2 py-1 text-xs text-muted-foreground underline underline-offset-4 ${solving ? "invisible" : ""}`}
+              onClick={() => setStatus("green")}
+            >
+              Mark green anyway?
+            </button>
+          )}
         </div>
       </div>
       {timing && (
@@ -304,7 +372,7 @@ function Session({
           />
         </div>
       )}
-      {!showAlg && !sprint && !solving && <Hint timing={timing} />}
+      {!showAlg && !sprint && !solving && askGreen !== round.step && <Hint timing={timing} />}
     </section>
   );
 }
