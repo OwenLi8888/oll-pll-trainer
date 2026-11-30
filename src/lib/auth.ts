@@ -43,6 +43,16 @@ export function validSession(value: string | undefined, nowMs = Date.now()): boo
   return sameText(signature, sign(expires)) && Number(expires) * 1000 > nowMs;
 }
 
+const MIN_TOKEN = 32;
+/** Checks an Authorization header against PROCESSOR_TOKEN. A short token counts as none. */
+export function processorToken(header: string | null): boolean {
+  const expected = process.env.PROCESSOR_TOKEN ?? "";
+  return expected.length >= MIN_TOKEN && header !== null && sameText(header, `Bearer ${expected}`);
+}
+/** All the processor may do: read a session and send results. */
+const processorMay = (path: string, method: string) =>
+  (path === "/api/processor" && method === "GET") || (path === "/api/solves" && method === "POST");
+
 export type Access = "allow" | "login" | "unauthorized";
 
 /** One access rule for pages and API routes alike. */
@@ -51,12 +61,14 @@ export function decideAccess(
   method: string,
   signedIn: boolean,
   isPublic: boolean,
+  isProcessor = false,
 ): Access {
   if (signedIn) return "allow";
+  if (isProcessor && processorMay(path, method)) return "allow";
   if (["/login", "/api/login", "/api/logout", "/robots.txt"].includes(path)) return "allow";
   const isApi = path === "/api" || path.startsWith("/api/");
   const reading = method === "GET" || method === "HEAD";
-  const ownerOnly = /^\/(settings|import)(\/|$)/.test(path);
+  const ownerOnly = /^\/(settings|import|record|api\/processor)(\/|$)/.test(path);
   if (isPublic && reading && !ownerOnly) return "allow";
   return isApi || !reading ? "unauthorized" : "login";
 }

@@ -28,6 +28,23 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS solves_at ON solves (at);
   CREATE INDEX IF NOT EXISTS solves_case ON solves (case_id);
   CREATE INDEX IF NOT EXISTS solves_recording ON solves (recording_id);
+  CREATE TABLE IF NOT EXISTS reconstructions (
+    solve_id text NOT NULL,
+    source text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    confidence real NOT NULL,
+    oll_case text,
+    pll_case text,
+    cross_ms integer,
+    f2l_ms integer,
+    oll_ms integer,
+    pll_ms integer,
+    summary jsonb NOT NULL,
+    data jsonb NOT NULL,
+    PRIMARY KEY (solve_id, source)
+  );
+  CREATE INDEX IF NOT EXISTS reconstructions_oll ON reconstructions (oll_case);
+  CREATE INDEX IF NOT EXISTS reconstructions_pll ON reconstructions (pll_case);
   CREATE TABLE IF NOT EXISTS meta (name text PRIMARY KEY, value text NOT NULL);
   COMMIT;
 `;

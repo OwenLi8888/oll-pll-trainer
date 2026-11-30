@@ -27,10 +27,11 @@ const synced = (page: Page) =>
 
 test.beforeEach(async ({ request }) => {
   await request.post("http://localhost:3399/reset");
+  await request.post("http://localhost:3397/reset");
 });
 
 test("private site shows only login", async ({ page, request }) => {
-  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/timer", "/times", "/import", "/settings", "/nope"]) {
+  for (const path of ["/", "/algs", "/algs/PLL-T", "/train", "/timer", "/times", "/import", "/settings", "/record", "/analysis", "/nope"]) {
     const res = await request.get(PRIVATE + path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(307);
     expect(res.headers().location).toContain("/login");

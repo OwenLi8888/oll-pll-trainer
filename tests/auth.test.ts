@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { checkPasscode, createSession, decideAccess, publicRead, SESSION_SECONDS, validSession } from "@/lib/auth";
+import { checkPasscode, createSession, decideAccess, processorToken, publicRead, SESSION_SECONDS, validSession } from "@/lib/auth";
 import { allowLoginAttempt, clearLoginAttempts } from "@/lib/redis";
 
 beforeEach(() => {
@@ -54,6 +54,38 @@ describe("access", () => {
   });
   it("signed in: everything is open", () => {
     expect(decideAccess("/api/state", "PUT", true, false)).toBe("allow");
+  });
+});
+
+describe("processor token", () => {
+  const token = "t".repeat(32);
+  it("needs a long token and the whole of it", () => {
+    process.env.PROCESSOR_TOKEN = token;
+    expect(processorToken(`Bearer ${token}`)).toBe(true);
+    for (const bad of [null, "", token, "Bearer ", `Bearer ${token}x`, `bearer ${token}`])
+      expect(processorToken(bad)).toBe(false);
+    for (const weak of ["", "short"]) {
+      process.env.PROCESSOR_TOKEN = weak;
+      expect(processorToken(`Bearer ${weak}`)).toBe(false);
+    }
+    delete process.env.PROCESSOR_TOKEN;
+    expect(processorToken("Bearer ")).toBe(false);
+  });
+  it("opens only reading a session and sending results", () => {
+    const may = (path: string, method: string) => decideAccess(path, method, false, false, true) === "allow";
+    expect(may("/api/processor", "GET")).toBe(true);
+    expect(may("/api/solves", "POST")).toBe(true);
+    for (const [path, method] of [
+      ["/api/processor", "POST"], ["/api/solves", "GET"], ["/api/solves", "DELETE"],
+      ["/api/state", "GET"], ["/api/state", "PUT"], ["/algs", "GET"], ["/settings", "GET"],
+    ])
+      expect(may(path, method), `${method} ${path}`).toBe(false);
+  });
+  it("is not public even when the site is", () => {
+    expect(decideAccess("/api/processor", "GET", false, true)).toBe("unauthorized");
+    expect(decideAccess("/record", "GET", false, true)).toBe("login");
+    expect(decideAccess("/api/solves", "GET", false, true)).toBe("allow");
+    expect(decideAccess("/api/solves", "POST", false, true)).toBe("unauthorized");
   });
 });
 

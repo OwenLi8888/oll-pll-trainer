@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE, decideAccess, publicRead, validSession } from "@/lib/auth";
+import { COOKIE, decideAccess, processorToken, publicRead, validSession } from "@/lib/auth";
 
 // Next.js 16 calls middleware "proxy". This runs before every page and API route.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const signedIn = validSession(request.cookies.get(COOKIE)?.value);
-  switch (decideAccess(pathname, request.method, signedIn, publicRead())) {
+  const isProcessor = processorToken(request.headers.get("authorization"));
+  switch (decideAccess(pathname, request.method, signedIn, publicRead(), isProcessor)) {
     case "allow":
       return NextResponse.next();
     case "unauthorized":
