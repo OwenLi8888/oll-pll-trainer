@@ -1,5 +1,5 @@
 import { Alg } from "cubing/alg";
-import type { KPattern, KPuzzle } from "cubing/kpuzzle";
+import type { KPattern, KPuzzle, KTransformation } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import type { CaseSet } from "./types";
 
@@ -62,6 +62,14 @@ async function casePattern(algText: string): Promise<KPattern> {
   return (await getKPuzzle()).defaultPattern().applyAlg(await setupMoves(algText));
 }
 
+/** The same cube held in its home orientation. */
+export async function withoutRotation(p: KPattern): Promise<KPattern> {
+  const solved = (await getKPuzzle()).defaultPattern();
+  const held = ROTATIONS.find((r) => centers(solved.applyAlg(r)) === centers(p));
+  if (held === undefined) throw new Error("Centers are not in a legal position");
+  return held ? p.applyAlg(new Alg(held).invert()) : p;
+}
+
 const isIdentity = (pieces: number[], orientation: number[], from: number) =>
   pieces.every((p, i) => i < from || (p === i && orientation[i] === 0));
 
@@ -80,27 +88,33 @@ export function llOriented(p: KPattern): boolean {
   );
 }
 
-export function solvedUpToAuf(p: KPattern): boolean {
-  return AUFS.some((u) => {
-    const { EDGES, CORNERS } = p.applyAlg(u).patternData;
-    return (
-      isIdentity(EDGES.pieces, EDGES.orientation, 0) &&
-      isIdentity(CORNERS.pieces, CORNERS.orientation, 0)
-    );
-  });
+/** Every piece in place. */
+export function llSolved({ patternData: { EDGES, CORNERS } }: KPattern): boolean {
+  return (
+    isIdentity(EDGES.pieces, EDGES.orientation, 0) &&
+    isIdentity(CORNERS.pieces, CORNERS.orientation, 0)
+  );
 }
+export const solvedUpToAuf = (p: KPattern): boolean => AUFS.some((u) => llSolved(p.applyAlg(u)));
 
 /**
  * Identifies which case an alg solves, ignoring AUF before and after.
  * OLL compares orientation only; PLL compares the full permutation.
  */
 export async function caseSignature(set: CaseSet, algText: string): Promise<string> {
-  const solved = (await getKPuzzle()).defaultPattern();
-  const setup = await setupMoves(algText);
+  return signatureOf(set, (await getKPuzzle()).algToTransformation(await setupMoves(algText)));
+}
+
+/** The same, from the change that leads from solved to the case. */
+export function signatureOf(set: CaseSet, setup: KTransformation): string {
+  const solved = setup.kpuzzle.defaultPattern();
   const keys: string[] = [];
   for (const pre of AUFS)
     for (const post of AUFS) {
-      const { EDGES: e, CORNERS: c } = solved.applyAlg(`${pre} ${setup} ${post}`.trim()).patternData;
+      const { EDGES: e, CORNERS: c } = solved
+        .applyAlg(pre)
+        .applyTransformation(setup)
+        .applyAlg(post).patternData;
       const ori = [e.orientation.slice(0, 4), c.orientation.slice(0, 4)];
       keys.push(
         JSON.stringify(set === "OLL" ? ori : [...ori, e.pieces.slice(0, 4), c.pieces.slice(0, 4)]),
