@@ -5,6 +5,7 @@ import {
   MAX_SOLVE_MS,
   solveStamp,
   validId,
+  type Recording,
   type Solve,
   type TimeSession,
 } from "./times";
@@ -23,6 +24,7 @@ export type AppState = {
   sessions: Record<string, TimeSession>;
   solves: Record<string, Solve>;
   seen: Record<string, Seen>;
+  recordings: Record<string, Recording>;
 };
 
 export const emptyState = (): AppState => ({
@@ -32,6 +34,7 @@ export const emptyState = (): AppState => ({
   sessions: {},
   solves: {},
   seen: {},
+  recordings: {},
 });
 
 export const MAX_ALGS = 20;
@@ -135,6 +138,7 @@ export function mergeStates(a: AppState, b: AppState): AppState {
     sessions: mergeRecords(a.sessions, b.sessions, editStamp),
     solves: mergeRecords(a.solves, b.solves, solveStamp),
     seen: mergeRecords(a.seen, b.seen, editStamp),
+    recordings: mergeRecords(a.recordings, b.recordings, editStamp),
     trainer: a.trainer && b.trainer ? newer(a.trainer, b.trainer) : (a.trainer ?? b.trainer),
   };
 }
@@ -151,6 +155,7 @@ export function changesSince(a: AppState, b: AppState): AppState {
     sessions: newerIn(a.sessions, b.sessions, editStamp),
     solves: newerIn(a.solves, b.solves, solveStamp),
     seen: newerIn(a.seen, b.seen, editStamp),
+    recordings: newerIn(a.recordings, b.recordings, editStamp),
     trainer: (a.trainer?.updatedAt ?? "") > (b.trainer?.updatedAt ?? "") ? a.trainer : null,
   };
 }
@@ -162,12 +167,16 @@ export function isAhead(a: AppState, b: AppState): boolean {
     recordsAhead(a.sessions, b.sessions, editStamp) ||
     recordsAhead(a.solves, b.solves, solveStamp) ||
     recordsAhead(a.seen, b.seen, editStamp) ||
+    recordsAhead(a.recordings, b.recordings, editStamp) ||
     (a.trainer?.updatedAt ?? "") > (b.trainer?.updatedAt ?? "")
   );
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A moment in ms since 1970, with fractions. */
+const isClock = (v: unknown): v is number => typeof v === "number" && v > 0 && v < 1e14;
 
 /** Normalizes a timestamp to ISO and caps it at now, so a bad clock cannot pin a value forever. */
 function cleanTime(v: unknown): string {
@@ -229,10 +238,26 @@ export function parseState(input: unknown): AppState {
         splits.every((t) => typeof t === "number" && t >= 0 && t <= MAX_SOLVE_MS)
       )
         solve.splits = splits.map(Math.round);
+      if (typeof raw.recordingId === "string" && validId(raw.recordingId))
+        solve.recordingId = raw.recordingId;
+      if (isClock(raw.startedAt)) solve.startedAt = raw.startedAt;
       if (raw.penalty === "+2" || raw.penalty === "DNF") solve.penalty = raw.penalty;
       if (raw.editedAt !== undefined) solve.editedAt = cleanTime(raw.editedAt);
       if (raw.deleted === true) solve.deleted = true;
       state.solves[id] = solve;
+    }
+  if (isObject(input.recordings))
+    for (const [id, raw] of Object.entries(input.recordings)) {
+      if (!validId(id) || !isObject(raw) || !isClock(raw.startedAt)) continue;
+      const recording: Recording = {
+        startedAt: raw.startedAt,
+        view: raw.view === "UB" ? "UB" : "UF",
+        beeps: raw.beeps === true,
+        updatedAt: cleanTime(raw.updatedAt),
+      };
+      if (isClock(raw.endedAt)) recording.endedAt = raw.endedAt;
+      if (raw.deleted === true) recording.deleted = true;
+      state.recordings[id] = recording;
     }
   const tally = (v: unknown) =>
     typeof v === "number" && v >= 0 && v < 1e7 ? Math.floor(v) : 0;
@@ -273,6 +298,7 @@ export function restoreBackup(current: AppState, backup: AppState, now: string):
     sessions,
     solves,
     seen: mergeRecords(current.seen, backup.seen, editStamp),
+    recordings: mergeRecords(current.recordings, backup.recordings, editStamp),
     trainer: backup.trainer ? { ...backup.trainer, updatedAt: now } : current.trainer,
   };
 }

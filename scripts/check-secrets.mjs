@@ -11,9 +11,11 @@ const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
 
 const RULES = [
-  ["assigned env secret", /\b(?:UPSTASH_[A-Z_]+|KV_[A-Z_]+|REDIS_URL|APP_PASSCODE)\b["']?[ \t]*[=:][ \t]*["']?(?!process\.env\.|http:\/\/localhost)[A-Za-z0-9+/_.:-]{6,}/],
+  ["assigned env secret", /\b(?:UPSTASH_[A-Z_]+|KV_[A-Z_]+|REDIS_URL|APP_PASSCODE|PROCESSOR_TOKEN|DATABASE_URL[A-Z_]*|POSTGRES_[A-Z_]+)\b["']?[ \t]*[=:][ \t]*["']?(?!process\.env\.|(?:http|postgres):\/\/localhost)[A-Za-z0-9+/_.:-]{6,}/],
   ["Upstash hostname", /[a-z0-9-]+\.upstash\.io/i],
   ["redis URL with password", /rediss?:\/\/[^\s:@/]*:[^\s@/]+@/],
+  ["Neon hostname", /[a-z0-9-]+\.neon\.tech/i],
+  ["Postgres URL with password", /postgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]+@/],
   ["GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
   ["AWS key", /\bAKIA[0-9A-Z]{16}\b/],
   ["API key", /\bsk-[A-Za-z0-9_-]{24,}/],
@@ -24,7 +26,8 @@ const forbidden = (path) => {
   return (
     (/^\.env(\..*)?$/.test(name) && name !== ".env.example") ||
     name.endsWith(".backup.json") ||
-    /(^|\/)(backups|\.vercel)\//.test(path)
+    /\.(mp4|mov|m4v|avi|mkv|webm|onnx|pt|pth)$/i.test(name) ||
+    /(^|\/)(backups|\.vercel|processor\/data)\//.test(path)
   );
 };
 

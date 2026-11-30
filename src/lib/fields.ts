@@ -2,7 +2,7 @@ import type { AppState } from "./state";
 
 /* The saved state as one flat record, so each piece can be stored and updated by itself. */
 
-const GROUPS = { c: "cases", s: "sessions", t: "solves", n: "seen" } as const;
+const GROUPS = { c: "cases", s: "sessions", t: "solves", n: "seen", r: "recordings" } as const;
 const TRAINER = "trainer";
 
 export function toFields(state: AppState): Record<string, unknown> {
@@ -20,6 +20,7 @@ export function fromFields(fields: Record<string, unknown>): unknown {
     sessions: {},
     solves: {},
     seen: {},
+    recordings: {},
   };
   for (const [key, value] of Object.entries(fields)) {
     if (value == null) continue;

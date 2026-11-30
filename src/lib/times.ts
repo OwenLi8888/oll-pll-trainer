@@ -12,12 +12,26 @@ export type Solve = {
   mode?: Mode; // missing means a trainer drill
   scramble?: string;
   splits?: number[]; // ms spent on each stage, in order; may stop short on a DNF
+  recordingId?: string; // the recorded session it belongs to
+  startedAt?: number; // ms since 1970 when the clock started, for finding it in a video
   at: string;
   editedAt?: string;
   deleted?: true; // kept as a marker so a delete reaches every device
 };
 
 export type TimeSession = { name: string; updatedAt: string; deleted?: true };
+
+/** Which two faces the camera sees, named as the person solving sees them. */
+export type CameraView = "UF" | "UB";
+/** A session filmed by a phone. Its solves point back to it. */
+export type Recording = {
+  startedAt: number; // ms since 1970
+  endedAt?: number;
+  view: CameraView;
+  beeps: boolean; // a beep at each start and stop, to check the sync against
+  updatedAt: string;
+  deleted?: true;
+};
 
 /** Always exists, so there is somewhere to record before any session is made. */
 export const DEFAULT_SESSION = "default";

@@ -33,3 +33,9 @@ npm-debug.log*
 # personal data exports
 backups/
 *.backup.json
+
+# processor: videos, frames, models and labels never leave this computer
+/processor/data/
+/processor/.venv/
+__pycache__/
+.pytest_cache/

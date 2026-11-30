@@ -1,8 +1,13 @@
 import { Redis } from "@upstash/redis";
 import { fromFields, inChunks, toFields } from "./fields";
-import { changesSince, parseState, type AppState } from "./state";
+import { dbConfigured } from "./db";
+import { allSolves, getMeta, putSolves, setMeta, solvesById } from "./solveDb";
+import { changesSince, emptyState, parseState, type AppState } from "./state";
 
-/* Server only. Created lazily so the build needs no secrets. */
+/*
+ * Server only. Created lazily so the build needs no secrets. Solves live in Postgres when it is
+ * configured; everything else lives in Redis, and so do solves without Postgres.
+ */
 
 // One hash field per case, session, solve and so on, so a save touches only what changed.
 const DATA_KEY = "oll-pll-trainer:data";
@@ -50,13 +55,37 @@ async function moveOldData() {
   moved = true;
 }
 
+const SOLVES_MOVED = "solves moved from redis";
+const parseSolves = (solves: Record<string, unknown>) => parseState({ ...emptyState(), solves });
+const readRedis = async () => parseState(fromFields((await redis()!.hgetall(DATA_KEY)) ?? {}));
+
+let solvesMoved = false;
+/** Postgres starts with what Redis holds. The Redis copy stays as it was, as a backup. */
+async function moveSolves() {
+  if (solvesMoved) return;
+  if ((await getMeta(SOLVES_MOVED)) === null) {
+    await putSolves((await readRedis()).solves);
+    await setMeta(SOLVES_MOVED, new Date().toISOString());
+  }
+  solvesMoved = true;
+}
+
 export async function readState(): Promise<AppState> {
   await moveOldData();
-  return parseState(fromFields((await redis()!.hgetall(DATA_KEY)) ?? {}));
+  if (!dbConfigured()) return readRedis();
+  await moveSolves();
+  const [state, solves] = await Promise.all([readRedis(), allSolves()]);
+  return { ...state, solves: parseSolves(solves).solves };
 }
 export async function writeNewest(incoming: AppState): Promise<AppState> {
   await moveOldData();
-  return writeFields(incoming);
+  if (!dbConfigured()) return writeFields(incoming);
+  await moveSolves();
+  const { solves, ...rest } = incoming;
+  const stored = parseSolves(await solvesById(Object.keys(solves)));
+  await putSolves(changesSince(incoming, stored).solves);
+  const newer = await writeFields({ ...rest, solves: {} });
+  return { ...newer, solves: changesSince(stored, incoming).solves };
 }
 
 const MAX_ATTEMPTS = 5;
