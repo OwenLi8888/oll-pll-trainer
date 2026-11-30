@@ -131,6 +131,37 @@ ao12, ao50 and ao100 plus the mean, and sorts by any column. Filter by session, 
 compare totals by case and by session. Averages drop the best and worst 5% (at least one each). In
 the By case and By session tables, average means ao5 and best mean is the best mo3.
 
+## Recorded sessions and analysis
+
+Analysis, Recorded session shows a scramble per solve and times it as usual while a phone films in
+slow motion. A flash of codes at the start (and the end, if you want drift corrected) ties the video
+to the app's clock. The video stays on your computer; only results are uploaded.
+
+```sh
+python -m venv processor/.venv
+processor/.venv/Scripts/activate            # source processor/.venv/bin/activate elsewhere
+pip install -r processor/requirements.txt
+cp processor/.env.example processor/.env    # then fill in APP_URL and PROCESSOR_TOKEN
+python -m processor run --video session.mov --session <id>
+python -m pytest processor
+```
+
+It finds each solve and writes a report, `segments.json` and pictures of every start and stop to
+`processor/data/<id>/`, which git ignores. `--clips` adds a video of each solve. Reading the moves
+from the video is not built yet, so for now moves are typed in on the solve's page. Use the original
+file from the phone: an edited or shared slow motion video changes speed and is refused.
+
+The analysis works from any list of moves (`MoveSource` in `src/lib/moves.ts`). Solves that need
+review stay out of every average unless you count them.
+
+Recognition is the pause before a step's first move and execution is the rest, as TPS uses. A pair
+counts as done the first time that many pairs are solved with the cross. The cross has to be white.
+
+Solves live in Postgres when `DATABASE_URL` is set (the free Neon plan in the Vercel Marketplace) and
+are copied over from Redis the first time. The Redis copy is kept. Analysis needs Postgres; the rest
+does not. Set `PROCESSOR_TOKEN` to 32 or more random characters in the app and in `processor/.env`.
+It can only read a session and send results.
+
 ## Your data
 
 JPerm's data (`data/seed.json`) is static. Your edits are a separate overlay: saved in the browser

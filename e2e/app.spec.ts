@@ -178,9 +178,9 @@ test("theme follows the system until it is switched", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "dark" })).toBeChecked();
   await page.getByRole("radio", { name: "system" }).click();
   await expect(dark()).toHaveCount(0);
-  for (const name of ["Library", "Train", "Timer", "Times", "Settings"])
+  for (const name of ["Library", "Train", "Timer", "Times", "Analysis", "Settings"])
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
-  await expect(page.locator("header").getByRole("link")).toHaveCount(5);
+  await expect(page.locator("header").getByRole("link")).toHaveCount(6);
   expect((await page.locator("header").boundingBox())!.height).toBe(49);
 });
 

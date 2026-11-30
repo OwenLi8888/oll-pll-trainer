@@ -33,7 +33,7 @@ function NavBar({ path }: { path: string }) {
       : path;
   return (
     <header className="border-b bg-background">
-      <nav className="flex h-12 items-center gap-6 px-6 text-sm">
+      <nav className="flex h-12 items-center gap-4 overflow-x-auto px-4 text-sm sm:gap-6 sm:px-6">
         {links.map(([href, text]) => (
           <Link
             key={href}
@@ -44,7 +44,7 @@ function NavBar({ path }: { path: string }) {
             {text}
           </Link>
         ))}
-        <span className="ml-auto text-xs text-muted-foreground" role="status">
+        <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground" role="status">
           {SYNC_TEXT[sync]}
         </span>
         {!canWrite && sync !== "loading" && (
