@@ -22,10 +22,15 @@ function NavBar({ path }: { path: string }) {
     ["/train", "Train"],
     ["/timer", "Timer"],
     ["/times", "Times"],
+    ["/analysis", "Analysis"],
     ...(canWrite ? [["/settings", "Settings"]] : []),
   ];
-  // Importing is reached from Settings.
-  const current = path.startsWith("/import") ? "/settings" : path;
+  // Importing is reached from Settings, recording from Analysis.
+  const current = path.startsWith("/import")
+    ? "/settings"
+    : path.startsWith("/record")
+      ? "/analysis"
+      : path;
   return (
     <header className="border-b bg-background">
       <nav className="flex h-12 items-center gap-6 px-6 text-sm">

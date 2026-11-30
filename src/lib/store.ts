@@ -13,7 +13,7 @@ import {
   seenAgain,
   type AppState,
 } from "./state";
-import { DEFAULT_SESSION, newId, type Solve, type TimeSession } from "./times";
+import { DEFAULT_SESSION, newId, type Recording, type Solve, type TimeSession } from "./times";
 import { DEFAULT_SETTINGS, type TrainerSettings } from "./trainer";
 import type { CaseEdit } from "./types";
 
@@ -222,6 +222,19 @@ export function editSolve(id: string, patch: Pick<Solve, "penalty"> | { deleted:
   if (!solve) return;
   const solves = { ...snap.state.solves, [id]: { ...solve, ...patch, editedAt: now() } };
   commit({ ...snap.state, solves });
+}
+/** Starts a session filmed by a phone and returns its id. */
+export function addRecording(recording: Omit<Recording, "updatedAt">): string {
+  const id = newId();
+  const recordings = { ...snap.state.recordings, [id]: { ...recording, updatedAt: now() } };
+  commit({ ...snap.state, recordings });
+  return id;
+}
+export function editRecording(id: string, patch: Partial<Recording>) {
+  const recording = snap.state.recordings[id];
+  if (!recording) return;
+  const recordings = { ...snap.state.recordings, [id]: { ...recording, ...patch, updatedAt: now() } };
+  commit({ ...snap.state, recordings });
 }
 /** Makes a session and records into it from now on. */
 export function addSession(name: string): string {

@@ -10,6 +10,7 @@ import {
   type Penalty,
   type Solve,
 } from "@/lib/times";
+import { toClock } from "@/lib/sync";
 
 type Phase = "idle" | "inspecting" | "holding" | "ready" | "running" | "stopped";
 
@@ -45,6 +46,7 @@ export function SolveTimer({
   stages = NO_STAGES,
   inspection = false,
   onSolve,
+  onEdge,
   onActive,
   onRunning,
   large = false,
@@ -59,8 +61,10 @@ export function SolveTimer({
   stages?: string[];
   /** The first press starts 15 seconds of inspection. */
   inspection?: boolean;
-  /** `splits` are the ms spent on each finished stage. */
-  onSolve: (ms: number, penalty: Penalty | undefined, splits: number[]) => void;
+  /** `splits` are the ms spent on each finished stage. `startedAt` is on the app's clock. */
+  onSolve: (ms: number, penalty: Penalty | undefined, splits: number[], startedAt: number) => void;
+  /** Told at the very moment the clock starts and stops. */
+  onEdge?: (running: boolean) => void;
   /** Told when a solve is about to start or running, and when it is over. */
   onActive?: (active: boolean) => void;
   /** Told when the clock itself starts and stops. */
@@ -74,16 +78,18 @@ export function SolveTimer({
   const [shown, setShown] = useState(0);
   const [marks, setMarks] = useState<number[]>([]); // when each finished stage ended
   const onSolveRef = useRef(onSolve);
+  const onEdgeRef = useRef(onEdge);
   const enabledRef = useRef(enabled);
   const stagesRef = useRef(stages);
   const inspectionRef = useRef(inspection);
   const [inspected, setInspected] = useState<number | null>(null); // ms so far
   useEffect(() => {
     onSolveRef.current = onSolve;
+    onEdgeRef.current = onEdge;
     enabledRef.current = enabled;
     stagesRef.current = stages;
     inspectionRef.current = inspection;
-  }, [onSolve, enabled, stages, inspection]);
+  }, [onSolve, onEdge, enabled, stages, inspection]);
   const active = phase === "ready" || phase === "running" || inspected !== null;
   useEffect(() => {
     onActive?.(active);
@@ -152,13 +158,14 @@ export function SolveTimer({
           setMarks(ends);
           if (ends.length < stages.length) return;
         }
+        onEdgeRef.current?.(false);
         cancelAnimationFrame(frame);
         setShown(ms);
         go("stopped");
         wait = setTimeout(() => go("idle"), SETTLE_MS);
         if (ms <= MAX_SOLVE_MS) {
           const splits = ends.map((end, i) => end - (ends[i - 1] ?? 0));
-          onSolveRef.current(ms, dnf ? "DNF" : late, splits);
+          onSolveRef.current(ms, dnf ? "DNF" : late, splits, toClock(startedAt));
         }
       }
     };
@@ -167,6 +174,7 @@ export function SolveTimer({
       else if (current === "holding") abort();
       else if (current === "ready") {
         startedAt = performance.now();
+        onEdgeRef.current?.(true);
         if (inspectStart !== null) {
           late = inspectionPenalty(startedAt - inspectStart);
           endInspection();

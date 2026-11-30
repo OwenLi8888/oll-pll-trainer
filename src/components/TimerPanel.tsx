@@ -36,6 +36,9 @@ export function useTimerSession({ mode, settings }: Shared) {
 type BoxProps = Shared & {
   caseId: string;
   scramble?: string;
+  /** The filmed session this solve belongs to. */
+  recordingId?: string;
+  onEdge?: (running: boolean) => void;
   /** False while there is nothing to solve yet. */
   enabled?: boolean;
   onDone: () => void;
@@ -51,6 +54,8 @@ export function TimerBox({
   settings,
   caseId,
   scramble,
+  recordingId,
+  onEdge,
   enabled = true,
   onDone,
   onActive,
@@ -72,16 +77,18 @@ export function TimerBox({
           ? MODES[mode].stages
           : NO_STAGES
       }
+      onEdge={onEdge}
       onActive={onActive}
       onRunning={onRunning}
       inspection={settings.inspection && (mode === "333" || mode === "cross" || mode === "pair")}
-      onSolve={(ms, penalty, splits) => {
+      onSolve={(ms, penalty, splits, startedAt) => {
         addSolve({
           caseId,
           sessionId,
           ms,
           ...(mode === "drill" ? {} : { mode }),
           ...(scramble ? { scramble } : {}),
+          ...(recordingId ? { recordingId, startedAt } : {}),
           ...(splits.length ? { splits } : {}),
           ...(penalty ? { penalty } : {}),
         });
