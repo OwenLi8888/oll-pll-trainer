@@ -312,6 +312,7 @@ function Session({
           <CubeView
             set={current.set}
             alg={activeAlg(current)}
+            fallback={current.defaultAlg}
             view={settings.view}
             auf={auf}
             preAuf={settings.orientation === "random" ? round.preAuf : ""}

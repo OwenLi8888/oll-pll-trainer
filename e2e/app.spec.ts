@@ -1179,3 +1179,25 @@ test("every case draws, and 3D plays", async ({ page }) => {
   await expect(page.locator("twisty-player")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("an alg in my own notation keeps the picture", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/algs/OLL-33`);
+  const play = page.getByRole("button", { name: "Play" });
+  await expect(play).toBeEnabled();
+  await page.getByLabel("Add my alg").fill("Sexy Sledge");
+  await page.getByRole("button", { name: "Save alg" }).click();
+  const wait = synced(page);
+  await page.getByRole("button", { name: "Save anyway" }).click();
+  await wait;
+  await expect(page.getByTestId("angle-alg")).toHaveText("Sexy Sledge");
+  await expect(page.locator("main twisty-player")).toHaveCount(1);
+  await expect(page.getByText("This alg is in your own notation")).toBeVisible();
+  await expect(play).toBeDisabled();
+  await page.goto(`${PRIVATE}/algs`);
+  const card = page.getByTestId("OLL-33");
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByText("Sexy Sledge")).toBeVisible();
+  await expect(card.locator("twisty-player")).toHaveCount(1);
+  await expect(page.getByText("Cannot draw this alg")).toHaveCount(0);
+});

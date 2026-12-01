@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed.json";
-import { aufOf, checkSameCase, cleanAlg, lastLayerProblem, netRotation, parseAlg, setupMoves } from "@/lib/cube";
+import { aufOf, checkSameCase, cleanAlg, lastLayerProblem, netRotation, parseAlg, readableAlg, setupMoves } from "@/lib/cube";
 import type { SeedCase } from "@/lib/types";
 
 const T = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -48,5 +48,12 @@ describe("checkSameCase", () => {
   });
   it("knows an OLL alg is not a PLL alg", async () => {
     expect(await lastLayerProblem("PLL", byId("OLL-21").jpermAlg)).toMatch(/orientation/);
+  });
+});
+
+describe("notation of my own", () => {
+  it("falls back to an alg that can be read", async () => {
+    expect(await readableAlg("Sexy Sledge", "R U R' U'")).toBe("R U R' U'");
+    expect(await readableAlg("r U R' U' r' F R F'", "R")).toBe("r U R' U' r' F R F'");
   });
 });

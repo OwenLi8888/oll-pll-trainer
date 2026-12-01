@@ -216,6 +216,7 @@ function CaseCard({
         <CubeView
           set={c.set}
           alg={activeAlg(c)}
+          fallback={c.defaultAlg}
           view="2D"
           auf={aufOf(c.turns)}
           className={`aspect-square w-full ${selecting ? "pointer-events-none" : ""}`}

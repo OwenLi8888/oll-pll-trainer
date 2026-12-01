@@ -58,6 +58,17 @@ export async function setupMoves(algText: string, auf: Auf = ""): Promise<string
   return [await netRotation(alg), alg.invert().toString(), auf].filter(Boolean).join(" ");
 }
 
+/** False for notation of the user's own, which can be shown but not drawn or played. */
+export const isReadable = (algText: string): Promise<boolean> =>
+  setupMoves(algText).then(
+    () => true,
+    () => false,
+  );
+
+/** The alg itself, or one for the same case when it cannot be read. */
+export const readableAlg = async (algText: string, fallback: string): Promise<string> =>
+  (await isReadable(algText)) ? algText : fallback;
+
 async function casePattern(algText: string): Promise<KPattern> {
   return (await getKPuzzle()).defaultPattern().applyAlg(await setupMoves(algText));
 }

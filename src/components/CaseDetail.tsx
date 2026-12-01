@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { aufOf, checkSameCase } from "@/lib/cube";
+import { aufOf, checkSameCase, isReadable } from "@/lib/cube";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
@@ -122,6 +122,15 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
   const turns = canWrite ? c.turns : tried;
   const [viewKey, setViewKey] = useState(0);
   const player = useRef<TwistyPlayer | null>(null);
+  const alg = activeAlg(c);
+  const [readable, setReadable] = useState(true);
+  useEffect(() => {
+    let current = true;
+    void isReadable(alg).then((r) => current && setReadable(r));
+    return () => {
+      current = false;
+    };
+  }, [alg]);
   const onPlayer = useCallback((p: TwistyPlayer | null) => {
     player.current = p;
   }, []);
@@ -135,6 +144,7 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
         key={viewKey}
         set={c.set}
         alg={activeAlg(c)}
+        fallback={c.defaultAlg}
         view="3D"
         auf={auf}
         playable
@@ -147,6 +157,7 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button
+          disabled={!readable}
           onClick={() => {
             player.current?.jumpToStart();
             player.current?.play();
@@ -174,6 +185,11 @@ function Viewer({ c, canWrite }: { c: Case; canWrite: boolean }) {
           Reset view
         </Button>
       </div>
+      {!readable && (
+        <p className="text-xs text-muted-foreground">
+          This alg is in your own notation, so it cannot be played. The picture shows the case.
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {`Drag the cube to orbit. The buttons turn it${canWrite ? " and save the angle" : ""}.`}
       </p>

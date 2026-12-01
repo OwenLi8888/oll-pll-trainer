@@ -6,7 +6,7 @@ import { SolveActions } from "@/components/SolveActions";
 import { STATUS_LABEL } from "@/components/StatusChip";
 import { TimerBox, useTimerSession } from "@/components/TimerPanel";
 import { Button } from "@/components/ui/button";
-import { aufOf } from "@/lib/cube";
+import { aufOf, readableAlg } from "@/lib/cube";
 import { MODES, TIMER_MODES, type TimerMode } from "@/lib/modes";
 import { caseScramble, fullScramble } from "@/lib/scramble";
 import { activeAlg, SEED } from "@/lib/state";
@@ -29,7 +29,7 @@ async function makeScramble(mode: TimerMode, pool: Case[], cases: Case[], settin
   const random = settings.scrambleAngle === "random";
   const hidden = mode === "oll" ? randomOf(cases.filter((x) => x.set === "PLL")) : undefined;
   const text = await caseScramble(
-    activeAlg(c),
+    await readableAlg(activeAlg(c), c.defaultAlg),
     aufOf(c.turns + (random ? randomTurn() : 0)),
     random ? aufOf(randomTurn()) : "",
     hidden?.jpermAlg,

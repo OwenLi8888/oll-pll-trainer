@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
-import { AUFS, cleanAlg, setupMoves, type Auf } from "@/lib/cube";
+import { AUFS, cleanAlg, readableAlg, setupMoves, type Auf } from "@/lib/cube";
 import type { CaseSet } from "@/lib/types";
 
 /*
@@ -30,6 +30,8 @@ const FADE_MS = 120;
 type Props = {
   set: CaseSet;
   alg: string;
+  /** Draws the case when the alg cannot be read. It is never played. */
+  fallback: string;
   view: "2D" | "3D";
   /** Turn of the last layer after the case is set up. */
   auf?: Auf;
@@ -46,6 +48,7 @@ type Props = {
 export function CubeView({
   set,
   alg,
+  fallback,
   view,
   auf = "",
   preAuf = "",
@@ -77,16 +80,17 @@ export function CubeView({
     let player: TwistyPlayer | null = null;
     (async () => {
       try {
-        const [{ TwistyPlayer }, setup] = await Promise.all([
+        const [{ TwistyPlayer }, drawnAlg] = await Promise.all([
           import("cubing/twisty"),
-          setupMoves(alg, playable ? "" : auf),
+          readableAlg(alg, fallback),
         ]);
+        const setup = await setupMoves(drawnAlg, playable ? "" : auf);
         if (cancelled || !host.current) return;
         player = new TwistyPlayer({
           puzzle: "3x3x3",
           visualization: view === "3D" ? "3D" : "experimental-2D-LL",
           experimentalSetupAlg: ["z2", preAuf, setup].filter(Boolean).join(" "),
-          alg: playable ? cleanAlg(alg) : "",
+          alg: playable && drawnAlg === alg ? cleanAlg(alg) : "",
           background: "none",
           controlPanel: "none",
           hintFacelets: "none",
@@ -119,7 +123,7 @@ export function CubeView({
       cancelled = true;
       onPlayer?.(null);
     };
-  }, [visible, set, alg, view, auf, preAuf, playable, onPlayer]);
+  }, [visible, set, alg, fallback, view, auf, preAuf, playable, onPlayer]);
 
   useEffect(
     () => () => {
