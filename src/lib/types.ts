@@ -14,10 +14,13 @@ export type SeedCase = {
   jpermAltAlgs: string[];
 };
 
+/** The algs and statuses cases start with, by case id. Built from the CSV files. */
+export type Defaults = Record<string, { alg: string; status: Status }>;
+
 /** The user's edits to one case, keyed by case id in the overlay. */
 export type CaseEdit = {
   displayName?: string;
-  /** The alg in use. null or missing means JPerm's. */
+  /** The alg in use. null or missing means the default. */
   myAlg?: string | null;
   /** Every alg the user has saved for this case. */
   algs?: string[];
@@ -40,6 +43,8 @@ export type Seen = {
 /** Seed plus edits, as the UI sees it. */
 export type Case = SeedCase & {
   displayName: string;
+  /** Used until another is picked. */
+  defaultAlg: string;
   myAlg: string | null;
   algs: string[];
   status: Status;

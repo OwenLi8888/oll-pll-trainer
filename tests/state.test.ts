@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { fromFields, inChunks, toFields } from "@/lib/fields";
-import { MAX_ALGS, SEED, activeAlg, changesSince, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
+import { DEFAULTS, DEFAULTS_SINCE, MAX_ALGS, SEED, activeAlg, changesSince, buildCase, buildCases, chooseAlg, removeAlg, saveAlg, emptyState, isAhead, mergeStates, parseState, restoreBackup, seenAgain } from "@/lib/state";
 import { DEFAULT_SETTINGS, blockedBag, earnedGreen, groupKey, reviewIds, casesPerMinute, cleanTrainerSettings, secondsFor, turnFor, inPool, inScramblePool, shuffleBag } from "@/lib/trainer";
 
 const T1 = "2026-01-01T00:00:00.000Z";
 const T2 = "2026-01-02T00:00:00.000Z";
 const T3 = "2026-01-03T00:00:00.000Z";
+/** Every case set to white, so the defaults do not matter. */
+const white = Object.fromEntries(SEED.map((c) => [c.id, { status: "white" as const, updatedAt: T1 }]));
 const withCase = (id: string, status: "white" | "yellow" | "green", updatedAt: string) => ({
   ...emptyState(),
   cases: { [id]: { status, updatedAt } },
 });
 
 describe("overlay", () => {
-  it("defaults every case to JPerm data and white", () => {
+  it("starts every case with its default alg and status", () => {
     const cases = buildCases(emptyState());
     expect(cases).toHaveLength(78);
-    expect(cases.every((c) => c.status === "white" && c.myAlg === null && c.notes === "")).toBe(true);
+    expect(cases.every((c) => c.myAlg === null && c.notes === "")).toBe(true);
+    for (const c of cases) {
+      const d = DEFAULTS[c.id];
+      expect([activeAlg(c), c.status], c.id).toEqual([d?.alg ?? c.jpermAlg, d?.status ?? "white"]);
+    }
+    expect(cases.filter((c) => !DEFAULTS[c.id]).map((c) => c.id)).toEqual(["OLL-13", "OLL-39", "OLL-55"]);
+    expect(activeAlg(cases[2])).toBe("f R U R' U' f' U' F R U R' U' F'");
     expect(cases[0].displayName).toBe(SEED[0].jpermName);
   });
   it("merges newest per case in either order", () => {
@@ -47,7 +55,7 @@ describe("overlay", () => {
     const restored = restoreBackup(current, withCase("OLL-1", "yellow", T1), T3);
     const merged = buildCases(mergeStates(current, restored));
     expect(merged[0].status).toBe("yellow");
-    expect(merged[1].status).toBe("white");
+    expect(merged[1].status).toBe(DEFAULTS["OLL-2"].status);
   });
 });
 
@@ -74,6 +82,22 @@ describe("several algs per case", () => {
     expect(saveAlg(buildCase(seed, undefined), alt)).toEqual({ myAlg: alt, turns: 0, algs: [alt] });
     expect(saveAlg(buildCase(seed, undefined), seed.jpermAlg)).toEqual({ algs: [] });
     expect(chooseAlg(buildCase(seed, undefined), seed.jpermAlg)).toEqual({});
+  });
+  it("keeps JPerm's alg as a choice next to another default", () => {
+    const other = SEED.find((s) => s.id === "OLL-3")!;
+    const c = buildCase(other, { algs: [DEFAULTS["OLL-3"].alg, other.jpermAlg, "R"], updatedAt: T1 });
+    expect([activeAlg(c), c.algs]).toEqual([DEFAULTS["OLL-3"].alg, ["R"]]);
+    const edit = apply({}, chooseAlg(c, other.jpermAlg));
+    expect(activeAlg(buildCase(other, edit))).toBe(other.jpermAlg);
+    expect(chooseAlg(buildCase(other, edit), c.defaultAlg)).toEqual({ myAlg: null, turns: 0 });
+  });
+  it("forgets an angle saved for JPerm's alg where the default is now another", () => {
+    const turns = (id: string, edit: object) =>
+      parseState({ version: 1, cases: { [id]: { turns: 1, updatedAt: T1, ...edit } } }).cases[id].turns;
+    expect(turns("OLL-3", {})).toBeUndefined();
+    expect(turns("OLL-3", { updatedAt: DEFAULTS_SINCE })).toBe(1);
+    expect(turns("OLL-3", { myAlg: "R" })).toBe(1);
+    expect(turns("PLL-T", {})).toBe(1); // same alg as before
   });
   it("limits what it reads", () => {
     const s = parseState({ version: 1, cases: { "PLL-T": { algs: ["", 5, ...Array(30).fill("R")], turns: 7, updatedAt: T1 } } });
@@ -164,7 +188,7 @@ describe("trainer", () => {
     const edit = (status: "white" | "yellow" | "green") => ({ status, updatedAt: T1 });
     const cases = buildCases({
       ...emptyState(),
-      cases: { "PLL-T": edit("yellow"), "PLL-E": edit("green"), "PLL-F": edit("green"), "PLL-V": edit("green"), "PLL-Y": edit("white") },
+      cases: { ...white, "PLL-T": edit("yellow"), "PLL-E": edit("green"), "PLL-F": edit("green"), "PLL-V": edit("green"), "PLL-Y": edit("white") },
       seen: { "PLL-T": seen(at(0)), "PLL-E": seen(at(8)), "PLL-F": seen(at(6)), "PLL-Y": seen(at(30)) },
     });
     expect(reviewIds(cases, now).sort()).toEqual(["PLL-E", "PLL-T", "PLL-V"]); // V was never seen
@@ -188,7 +212,7 @@ describe("trainer", () => {
     expect(cleanTrainerSettings({ turns: [9, 2] }).turns).toEqual([2]);
   });
   it("chooses which cases OLL and PLL scrambles give", () => {
-    const cases = buildCases(withCase("PLL-T", "green", T1));
+    const cases = buildCases({ ...emptyState(), cases: { ...white, "PLL-T": { status: "green", updatedAt: T1 } } });
     const n = (mode: "oll" | "pll", s: object) =>
       cases.filter((c) => inScramblePool(c, mode, { ...DEFAULT_SETTINGS, ...s })).length;
     expect([n("oll", {}), n("pll", {})]).toEqual([57, 21]);
@@ -201,7 +225,7 @@ describe("trainer", () => {
     expect(cleanTrainerSettings({ trackStages: true }).splitStages).toBe(false); // the old default
   });
   it("filters by any combination", () => {
-    const cases = buildCases(withCase("PLL-T", "green", T1));
+    const cases = buildCases({ ...emptyState(), cases: { ...white, "PLL-T": { status: "green", updatedAt: T1 } } });
     const n = (s: object) => cases.filter((c) => inPool(c, { ...DEFAULT_SETTINGS, ...s })).length;
     expect(n({})).toBe(78);
     expect(n({ sets: ["PLL"] })).toBe(21);

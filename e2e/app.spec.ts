@@ -125,7 +125,7 @@ test("edits survive refresh and reach a second device", async ({ page, browser }
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Remove" }).last().click();
   await expect(algs).toHaveCount(2);
-  await expect(algs.first()).toBeChecked(); // back to JPerm's
+  await expect(algs.first()).toBeChecked(); // back to the default
   const wait3 = synced(page);
   await page.getByLabel(/^U R U R'/).check();
   await wait3;
@@ -250,7 +250,7 @@ test("case page: chips fill the editor and arrow keys move", async ({ page }) =>
   await expect(page.getByText("It solves this case")).toBeVisible();
   await expect(algs).toHaveCount(2);
   await expect(page.getByTestId("angle-alg")).toHaveText(/^y2 x'/);
-  await page.getByRole("button", { name: "Reset to JPerm" }).click();
+  await page.getByRole("button", { name: "Reset to default" }).click();
   await expect(algs.first()).toBeChecked();
   await expect(algs).toHaveCount(2); // the other one is kept
   await page.getByRole("radio", { name: "Learning" }).click();
@@ -1132,7 +1132,7 @@ test("import preview and backup round trip", async ({ page }) => {
     mimeType: "application/json",
     buffer: (await import("node:fs")).readFileSync(file),
   });
-  await expect(page.getByText("Restored 1 edited cases and 0 times.")).toBeVisible();
+  await expect(page.getByText("Restored 78 edited cases and 0 times.")).toBeVisible();
   await page.getByRole("link", { name: "Library" }).click();
   await expect(page.getByTestId("PLL-T")).toContainText("Tee");
 });

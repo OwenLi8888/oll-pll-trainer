@@ -5,7 +5,7 @@ export type ImportRow = { set: CaseSet; number: number; alg: string; name?: stri
 export type ImportResult = { rows: ImportRow[]; errors: string[] };
 
 /** One CSV line into cells, with "quoted, cells" and "" escapes. */
-function splitCsv(line: string): string[] {
+export function splitCsv(line: string): string[] {
   const cells: string[] = [];
   let cell = "";
   let quoted = false;
@@ -77,7 +77,7 @@ export function diffImport(rows: ImportRow[], cases: Case[]): ImportChange[] {
   return rows.flatMap(({ set, number, alg, name }) => {
     const target = cases.find((c) => c.set === set && c.number === number);
     if (!target) return [];
-    const algChanges = alg !== (target.myAlg ?? target.jpermAlg);
+    const algChanges = alg !== (target.myAlg ?? target.defaultAlg);
     const nameChanges = name !== undefined && name !== target.displayName;
     return algChanges || nameChanges ? [{ target, alg, name }] : [];
   });

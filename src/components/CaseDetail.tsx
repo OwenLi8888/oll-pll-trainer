@@ -280,13 +280,13 @@ function Editor({ c }: { c: Case }) {
           </Button>
           <Button
             variant="outline"
-            disabled={activeAlg(c) === c.jpermAlg}
+            disabled={activeAlg(c) === c.defaultAlg}
             onClick={() => {
-              editCases([c.id], chooseAlg(c, c.jpermAlg));
-              setSaved("Using the JPerm alg.");
+              editCases([c.id], chooseAlg(c, c.defaultAlg));
+              setSaved("Using the default alg.");
             }}
           >
-            Reset to JPerm
+            Reset to default
           </Button>
         </div>
         {warning && (
@@ -334,14 +334,15 @@ function Editor({ c }: { c: Case }) {
 /** The algs to choose from. The picked one is used on the cards, here and in the trainer. */
 function Algs({ c }: { c: Case }) {
   const rows = [
-    { alg: c.jpermAlg, mine: false },
-    ...c.algs.map((alg) => ({ alg, mine: true })),
+    { alg: c.defaultAlg, from: "Default" },
+    ...(c.jpermAlg === c.defaultAlg ? [] : [{ alg: c.jpermAlg, from: "JPerm" }]),
+    ...c.algs.map((alg) => ({ alg, from: null })),
   ];
   return (
     <section className="flex flex-col gap-1">
       <h2 className="text-sm font-medium">Alg in use</h2>
       <ul data-testid="algs">
-        {rows.map(({ alg, mine }) => (
+        {rows.map(({ alg, from }) => (
           <li key={alg} className="flex items-center gap-2">
             <label className="flex min-h-8 grow items-center gap-2">
               <input
@@ -353,7 +354,7 @@ function Algs({ c }: { c: Case }) {
               />
               <span className="alg">{alg}</span>
             </label>
-            {mine ? (
+            {from === null ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -364,7 +365,7 @@ function Algs({ c }: { c: Case }) {
                 Remove
               </Button>
             ) : (
-              <span className="px-2.5 text-xs text-muted-foreground">JPerm</span>
+              <span className="px-2.5 text-xs text-muted-foreground">{from}</span>
             )}
           </li>
         ))}

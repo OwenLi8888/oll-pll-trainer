@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formByCase, needs, pickCase, weakest } from "@/lib/practice";
-import { buildCases, emptyState, type TimedSolve } from "@/lib/state";
+import { SEED, buildCases, emptyState, type TimedSolve } from "@/lib/state";
 import type { Penalty } from "@/lib/times";
 import type { Status } from "@/lib/types";
 
@@ -17,11 +17,12 @@ const solve = (caseId: string, ms: number, at = day(0), penalty?: Penalty): Time
 });
 const times = (caseId: string, ms: number, count = 5, at = day(0)) =>
   Array.from({ length: count }, () => solve(caseId, ms, at));
+const WHITE = Object.fromEntries(SEED.map((c) => [c.id, "white" as Status]));
 const withStatus = (statuses: Record<string, Status>) =>
   buildCases({
     ...emptyState(),
     cases: Object.fromEntries(
-      Object.entries(statuses).map(([id, status]) => [id, { status, updatedAt: day(0) }]),
+      Object.entries({ ...WHITE, ...statuses }).map(([id, status]) => [id, { status, updatedAt: day(0) }]),
     ),
   });
 

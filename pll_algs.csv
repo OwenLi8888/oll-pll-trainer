@@ -1,0 +1,23 @@
+PLL,Status,Group,Alg,Source,Notes / full moves
+Aa,Green,Adjacent Corner Swap,x L2 D2 L' U' L D2 L' U L',jperm,
+Ab,Green,Adjacent Corner Swap,x' L2 D2 L U L' D2 L U' L,jperm,
+F,Green,Adjacent Corner Swap,R' U' F' Sexy R' F R2 U' R' U' R U R' U R,jperm,R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R
+Ga,Green,Adjacent Corner Swap,R2 U R' U R' U' R U' R2 U' D R' U R D',jperm,
+Gb,Green,Adjacent Corner Swap,R' U' R U D' R2 U R' U R U' R U' R2 D,jperm,
+Gc,Green,Adjacent Corner Swap,R2 U' R U' R U R' U R2 U D' R U' R' D,jperm,
+Gd,Green,Adjacent Corner Swap,Sexy D R2 U' R U' R' U R' U R2 D',jperm,R U R' U' D R2 U' R U' R' U R' U R2 D'
+Ja,Green,Adjacent Corner Swap,x R2 F R F' R U2 r' U r U2,jperm,
+Jb,Green,Adjacent Corner Swap,R U R' F' Sexy R' F R2 U' R',jperm,R U R' F' R U R' U' R' F R2 U' R'
+Ra,Green,Adjacent Corner Swap,R U' R' U' R U R D R' U' R D' R' U2 R',jperm,
+Rb,Green,Adjacent Corner Swap,R2 F R U R U' R' F' R U2 R' U2 R,jperm,
+T,Green,Adjacent Corner Swap,Sexy R' F R2 U' R' U' R U R' F',jperm,R U R' U' R' F R2 U' R' U' R U R' F'
+E,Yellow,Diagonal Corner Swap,x' L' U L D' L' U' L D L' U' L D' L' U L D,jperm,
+Na,Green,Diagonal Corner Swap,R U R' U R U R' F' Sexy R' F R2 U' R' U2 R U' R',jperm,R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'
+Nb,Yellow,Diagonal Corner Swap,R' U R U' R' F' U' F R U R' Hedge U' R,jperm,R' U R U' R' F' U' F R U R' F R' F' R U' R
+V,Yellow,Diagonal Corner Swap,R' U R' U' R D' R' D R' U D' R2 U' R2 D R2,jperm,
+Y,Green,Diagonal Corner Swap,F R U' R' U' R U R' F' Sexy Sledge,jperm,F R U' R' U' R U R' F' R U R' U' R' F R F'
+H,Green,Edges Only,M2 U M2 U2 M2 U M2,jperm,
+Ua,Green,Edges Only,M2 U M U2 M' U M2,jperm,
+Ub,Green,Edges Only,M2 U' M U2 M' U' M2,jperm,
+Z,Green,Edges Only,M' U M2 U M2 U M' U2 M2,jperm,
+KEY,,,Sexy = R U R' U' | Sledge = R' F R F' | Hedge = F R' F' R,,

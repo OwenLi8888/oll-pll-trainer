@@ -1,7 +1,16 @@
 // Minimal in-memory stand-in for the Upstash REST API, for tests only.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const db = new Map();
+const seed = JSON.parse(readFileSync(new URL("../data/seed.json", import.meta.url), "utf8"));
+/** Every case starts white, so the tests do not depend on the default statuses. */
+function reset() {
+  db.clear();
+  const white = JSON.stringify({ status: "white", updatedAt: "2026-01-01T00:00:00.000Z" });
+  db.set("oll-pll-trainer:data", new Map(seed.map((c) => [`c:${c.id}`, white])));
+}
+reset();
 
 function run([cmd, key, ...args]) {
   switch (String(cmd).toLowerCase()) {
@@ -43,7 +52,7 @@ createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/health") return res.end("{}");
     if (req.url === "/reset") {
-      db.clear();
+      reset();
       return res.end("{}");
     }
     if (req.headers.authorization !== "Bearer test") {

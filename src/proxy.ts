@@ -20,6 +20,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Build assets are the only thing left open; they hold code and JPerm data, never user data.
+  // Build assets are the only thing left open; they hold code, JPerm data and defaults, never user data.
   matcher: ["/((?!_next/static/|_next/image).*)"],
 };

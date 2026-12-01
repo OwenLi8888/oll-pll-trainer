@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "scrape": "tsx scripts/scrape-jperm.ts",
-    "validate": "tsx scripts/validate-seed.ts",
+    "defaults": "tsx scripts/build-defaults.ts",
+    "validate": "tsx scripts/validate-seed.ts && tsx scripts/build-defaults.ts --check",
     "secrets": "node scripts/check-secrets.mjs --tree",
     "secrets:history": "node scripts/check-secrets.mjs --history",
     "e2e": "playwright test"

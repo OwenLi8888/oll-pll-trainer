@@ -1,0 +1,56 @@
+OLL,Status,Alg,Source,Notes / full moves
+1,Yellow,R U2 R' Sledge U2 Sledge,Reddit post,
+2,Green,r U r' U2 r U2 R' U2 R U' r',jperm,
+3,Yellow,f Sexy f' U' F Sexy F',Reddit post,
+4,Yellow,f Sexy f' U F Sexy F',Reddit post,
+5,Green,Fat Lefty Antisune2,jperm,l' U2 L U L' U l
+6,Green,Fat Antisune2,jperm,r U2 R' U' R U' r'
+7,Green,Fat Sune1,jperm,r U R' U R U2 r'
+8,Green,Fat Lefty Sune1,jperm,l' U' L U' L' U2 l
+9,Green,Sexy R' F R Sexy F',jperm,R U R' U' R' F R2 U R' U' F'
+10,Yellow,R U R' U Sledge R U2 R',Reddit post,
+11,Yellow,r' R Sune1 U M',Reddit post,
+12,Yellow,r R' Antisune1 U' R r',Reddit post,
+14,Yellow,R' F R U R' F' R F U' F',Reddit comment,
+15,Yellow,l' U' l Lefty Sexy l' U l,Reddit post,
+16,Yellow,r U r' Sexy r U' r',Reddit post,
+17,Yellow,R U R' U Sledge U2 Sledge,Reddit post,
+18,Yellow,Fat Sune1 + Fat Antisune1,Reddit post,
+19,Yellow,Fat Sune2 + Fat Antisune2,Reddit post,
+20,Yellow,M' U M' U M' U M' U' M' U M' U M' U M',Reddit post,"Post rates it 'decent, not great'. Comment alt: Sexy M2 Reverse Sexy U' M' with first move wide (r U R' U' M2 U R U' R' U' M')"
+21,Green,R U2 R' U' Sexy R U' R',jperm,R U2 R' U' R U R' U' R U' R'
+22,Green,R U2 R2 U' R2 U' R2 U2 R,jperm,
+23,Green,R2 D' R U2 R' D R U2 R,jperm,
+24,Green,Sexy (first R as r) Sledge (first R' as r'),jperm,r U R' U' r' F R F'
+25,Green,F' Sexy (first R as r) r' F R,jperm,F' r U R' U' r' F R
+26,Green,Antisune2,jperm,R U2 R' U' R U' R'
+27,Green,Sune1,jperm,R U R' U R U2 R'
+28,Green,Sexy (first R as r) r' R Reverse Sexy,jperm,r U R' U' r' R U R U' R'
+29,Yellow,r' R U Sexy Sledge M',Reddit post,
+30,Yellow,F U (R U2 R' U')x2 F',Reddit post,
+31,Yellow,R' U' F U R U' R' F' R,jperm,Not in Reddit text
+32,Yellow,L U F' U' L' U L F L',jperm,Not in Reddit text
+33,Green,Sexy Sledge,jperm,R U R' U' R' F R F'
+34,Yellow,Sexy B' Sledge B,Reddit post,Post rates it 'decent, not great'
+35,Yellow,R U2 R' Sledge R U2 R',Reddit post,
+36,Green,L' U' L U' L' U L U Left Sledge,jperm,L' U' L U' L' U L U L F' L' F
+37,Green,Hedge Reverse Sexy,jperm,F R' F' R U R U' R'
+38,Yellow,R U R' U R U' R' U' Sledge,Reddit post,
+40,Green,R' F R U R' U' F' U R,jperm,
+41,Yellow,Sune1 F Sexy F',Reddit post,
+42,Yellow,Antisune1 F Sexy F',Reddit post,
+43,Green,F' Lefty Reverse Sexy F,jperm,F' U' L' U L F
+44,Green,F Reverse Sexy F',jperm,F U R U' R' F'
+45,Green,F Sexy F',jperm,F R U R' U' F'
+46,Yellow,R' U' Sledge U R,Reddit post,
+47,Green,R' U' Sledge Sledge U R,jperm,R' U' R' F R F' R' F R F' U R
+48,Green,F Sexy Sexy F',jperm,F R U R' U' R U R' U' F'
+49,Yellow,r U' r2 U r2 U r2 U' r,Reddit comment,
+50,Yellow,r' U r2 U' r2' U' r2 U r',Reddit comment,Mirror of 49
+51,Green,F Reverse Sexy Reverse Sexy F',jperm,F U R U' R' U R U' R' F'
+52,Yellow,R' U' R U' R' U F' U F R,Reddit comment,
+53,Yellow,r' U' R U' R' U R U' R' U2 r,Reddit post,Tip: double Fat Antisune with a cancellation
+54,Yellow,r U R' U R U' R' U R U2 r',Reddit post,Tip: double Fat Sune with a cancellation
+56,Yellow,r' U' r U' R' U R U' R' U R r' U r,Reddit post,
+57,Yellow,Sexy M' Reverse Sexy (replace the last R' with r'),Reddit post,
+KEY,,Sexy = R U R' U' | Sledge = R' F R F' | Sune1 = R U R' U R U2 R' | Antisune1 = R' U' R U' R' U2 R | Sune2 = R' U2 R U R' U R | Antisune2 = R U2 R' U' R U' R' | Lefty Sexy = L' U' L U | Reverse Sexy = U R U' R' | Fat = replace first and last R with r | Hedge = F R' F' R | Left Sledge = L F' L' F | Lefty Reverse Sexy = U' L' U L | Fat Lefty Sune1 = l' U' L U' L' U2 l (mirror of Fat Sune1) | Fat Lefty Antisune2 = l' U2 L U L' U l (mirror of Fat Antisune2),Reddit post + added,

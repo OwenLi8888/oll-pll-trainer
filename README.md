@@ -24,7 +24,8 @@ by git. The build needs no secrets at all.
 | `npm test` | Unit tests |
 | `npm run build && npm run e2e` | Browser tests against a fake Upstash server (`npx playwright install chromium` once) |
 | `npm run scrape` | Rebuild `data/seed.json` from JPerm |
-| `npm run validate` | Check every case and alg in the seed |
+| `npm run defaults` | Rebuild `data/defaults.json` from `oll_algs.csv` and `pll_algs.csv` |
+| `npm run validate` | Check every case and alg in the seed and the defaults |
 | `npm run secrets` | Scan the working tree for secrets |
 | `npm run secrets:history` | Scan the full git history for secrets |
 
@@ -78,7 +79,7 @@ Scoping the variables is the safer choice, because it holds even if a preview li
 
 The rule lives in `src/proxy.ts` (Next.js 16 renamed middleware to proxy) and covers pages and API
 routes together; the API checks again itself. Built JavaScript files are always reachable, but they
-only hold code and JPerm's public data.
+only hold code, JPerm's public data and the default algs and statuses.
 
 Login uses a constant-time check, allows 5 attempts per IP every 15 minutes, and sets a signed,
 httpOnly, Secure, SameSite=Lax cookie for 30 days. Search engines are told not to index the site.
@@ -164,7 +165,8 @@ It can only read a session and send results.
 
 ## Your data
 
-JPerm's data (`data/seed.json`) is static. Your edits are a separate overlay: saved in the browser
+JPerm's data (`data/seed.json`) is static. `oll_algs.csv` and `pll_algs.csv` hold the algs and statuses cases
+start with; run `npm run defaults` after changing them. They are public, like the rest of the repository. Your edits are a separate overlay: saved in the browser
 at once, synced to Redis about a second later, sending
 only what changed, newest edit per case
 and per solve wins. Re-scraping never
@@ -175,7 +177,7 @@ If a secret is ever committed, rotate it in Upstash first. Removing it from hist
 
 ## Credits
 
-Default algorithms, case names and groupings come from [JPerm](https://jperm.net):
+Case names, groupings and algorithms the CSV files do not replace come from [JPerm](https://jperm.net):
 [OLL](https://jperm.net/algs/oll) and [PLL](https://jperm.net/algs/pll). Case images are rendered
 with [cubing.js](https://js.cubing.net/cubing/) from the algorithms. No images are copied from JPerm.
 This project is not affiliated with JPerm.

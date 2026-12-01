@@ -1,3 +1,4 @@
+import defaultsJson from "../../data/defaults.json";
 import seedJson from "../../data/seed.json";
 import { isMode, MODES } from "./modes";
 import {
@@ -10,9 +11,12 @@ import {
   type TimeSession,
 } from "./times";
 import { cleanTrainerSettings, type TrainerSettings } from "./trainer";
-import { STATUSES, type Case, type CaseEdit, type Seen, type SeedCase, type Status } from "./types";
+import { STATUSES, type Case, type CaseEdit, type Defaults, type Seen, type SeedCase, type Status } from "./types";
 
 export const SEED = seedJson as SeedCase[];
+export const DEFAULTS = defaultsJson as Defaults;
+/** Angles saved before this belong to JPerm's algs, which were the defaults until then. */
+export const DEFAULTS_SINCE = "2026-12-01T18:25:00.000Z";
 const SEED_IDS = new Set(SEED.map((c) => c.id));
 export const EPOCH = new Date(0).toISOString();
 
@@ -39,26 +43,28 @@ export const emptyState = (): AppState => ({
 
 export const MAX_ALGS = 20;
 
-/** Saved algs, including one set before lists existed. JPerm's main one is listed separately. */
+const defaultAlg = (seed: SeedCase) => DEFAULTS[seed.id]?.alg ?? seed.jpermAlg;
+
+/** Saved algs, including one set before lists existed. The default and JPerm's main one are listed separately. */
 function savedAlgs(seed: SeedCase, edit: CaseEdit | undefined): string[] {
   const all = [...(edit?.algs ?? []), ...(edit?.myAlg ? [edit.myAlg] : [])];
-  return [...new Set(all)].filter((a) => a !== seed.jpermAlg);
+  return [...new Set(all)].filter((a) => a !== seed.jpermAlg && a !== defaultAlg(seed));
 }
 
 /** Edit that starts using an alg. The saved angle belonged to the old alg, so it starts over. */
 export function chooseAlg(c: Case, alg: string) {
   if (alg === activeAlg(c)) return {};
-  return { myAlg: alg === c.jpermAlg ? null : alg, turns: 0 };
+  return { myAlg: alg === c.defaultAlg ? null : alg, turns: 0 };
 }
 /** Edit that saves an alg in the list and starts using it. The oldest drops off a full list. */
 export function saveAlg(c: Case, alg: string) {
-  const known = c.algs.includes(alg) || c.jpermAlg === alg;
+  const known = [...c.algs, c.defaultAlg, c.jpermAlg].includes(alg);
   return {
     ...chooseAlg(c, alg),
     algs: known ? c.algs : [...c.algs, alg].slice(-MAX_ALGS),
   };
 }
-/** Edit that forgets an alg, going back to JPerm's if it was in use. */
+/** Edit that forgets an alg, going back to the default if it was in use. */
 export function removeAlg(c: Case, alg: string) {
   return {
     algs: c.algs.filter((a) => a !== alg),
@@ -80,9 +86,10 @@ export function buildCase(seed: SeedCase, edit: CaseEdit | undefined, seen = NEV
   return {
     ...seed,
     displayName: edit?.displayName ?? seed.jpermName,
+    defaultAlg: defaultAlg(seed),
     myAlg: edit?.myAlg ?? null,
     algs: savedAlgs(seed, edit),
-    status: edit?.status ?? "white",
+    status: edit?.status ?? DEFAULTS[seed.id]?.status ?? "white",
     notes: edit?.notes ?? "",
     turns: edit?.turns ?? 0,
     seen,
@@ -115,7 +122,7 @@ export function buildTimes(state: AppState) {
 export const caseName = (c: Case) =>
   c.displayName.startsWith(c.set) ? c.displayName : `${c.set} ${c.displayName}`;
 
-export const activeAlg = (c: Case) => c.myAlg ?? c.jpermAlg;
+export const activeAlg = (c: Case) => c.myAlg ?? c.defaultAlg;
 
 const newer = <T extends { updatedAt: string }>(a: T, b: T) => (b.updatedAt > a.updatedAt ? b : a);
 
@@ -184,6 +191,13 @@ function cleanTime(v: unknown): string {
   return new Date(Number.isNaN(t) ? 0 : Math.min(t, Date.now())).toISOString();
 }
 
+/** True when the saved angle was for JPerm's alg and the default is now another one. */
+function staleAngle(id: string, edit: CaseEdit): boolean {
+  if (edit.myAlg || edit.updatedAt >= DEFAULTS_SINCE) return false;
+  const seed = SEED.find((s) => s.id === id)!;
+  return defaultAlg(seed) !== seed.jpermAlg;
+}
+
 /** Keeps only known fields of known cases. Throws when the shape is wrong. */
 export function parseState(input: unknown): AppState {
   if (!isObject(input) || input.version !== 1 || !isObject(input.cases))
@@ -201,7 +215,7 @@ export function parseState(input: unknown): AppState {
         .map((a) => a.slice(0, 500));
     if (STATUSES.includes(raw.status as Status)) edit.status = raw.status as Status;
     if (typeof raw.notes === "string") edit.notes = raw.notes.slice(0, 5000);
-    if (typeof raw.turns === "number" && [0, 1, 2, 3].includes(raw.turns)) edit.turns = raw.turns;
+    if (typeof raw.turns === "number" && [0, 1, 2, 3].includes(raw.turns) && !staleAngle(id, edit)) edit.turns = raw.turns;
     state.cases[id] = edit;
   }
   // Both are absent in data saved before times existed.

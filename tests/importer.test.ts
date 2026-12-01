@@ -22,7 +22,7 @@ describe("import", () => {
   });
   it("only lists real changes", () => {
     const cases = buildCases(emptyState());
-    const same = { set: "OLL" as const, number: 1, alg: cases[0].jpermAlg };
+    const same = { set: "OLL" as const, number: 1, alg: cases[0].defaultAlg };
     expect(diffImport([same], cases)).toHaveLength(0);
     expect(diffImport([{ ...same, name: "X" }], cases)).toHaveLength(1);
     expect(diffImport([{ ...same, alg: "R U R'" }], cases)).toHaveLength(1);
