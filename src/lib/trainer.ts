@@ -1,6 +1,6 @@
 import { isTimerMode, type TimerMode } from "./modes";
 import { DEFAULT_SESSION, validId } from "./times";
-import { STATUSES, type Case, type CaseSet, type Status } from "./types";
+import { SEED_SIZE, SETS, STATUSES, type Case, type CaseSet, type Status } from "./types";
 
 export type TrainerSettings = {
   sets: CaseSet[];
@@ -86,13 +86,13 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
       : fallback;
   const seconds = typeof raw.seconds === "number" && Number.isFinite(raw.seconds) ? raw.seconds : d.seconds;
   return {
-    sets: pick(raw.sets, ["OLL", "PLL"] as const, d.sets),
+    sets: pick(raw.sets, SETS, d.sets),
     statuses: pick(raw.statuses, STATUSES, d.statuses),
     groups: groups(raw.groups, d.groups),
     only: Array.isArray(raw.only)
       ? raw.only
-          .filter((id): id is string => typeof id === "string" && /^(OLL|PLL)-\w{1,3}$/.test(id))
-          .slice(0, 78)
+          .filter((id): id is string => typeof id === "string" && /^(F2L|OLL|PLL)-\w{1,3}$/.test(id))
+          .slice(0, SEED_SIZE)
       : d.only,
     mode: raw.mode === "auto" || raw.mode === "manual" ? raw.mode : d.mode,
     seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds * 100) / 100)),

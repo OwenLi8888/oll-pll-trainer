@@ -187,7 +187,7 @@ test("theme follows the system until it is switched", async ({ page }) => {
 test("library filters, sticky row and bulk selection", async ({ page }) => {
   await login(page);
   const cards = page.locator("main li");
-  await expect(cards).toHaveCount(78);
+  await expect(cards).toHaveCount(119);
   await page.getByRole("tab", { name: "PLL" }).click();
   await expect(cards).toHaveCount(21);
   await page.getByRole("tab", { name: "All" }).click();
@@ -223,7 +223,7 @@ test("library filters, sticky row and bulk selection", async ({ page }) => {
   await toggles.getByRole("button", { name: "Learning" }).click();
   await page.getByRole("button", { name: "OLL: Dot" }).click();
   await page.getByRole("menuitem", { name: "All groups" }).click();
-  await expect(cards).toHaveCount(78);
+  await expect(cards).toHaveCount(119);
 
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(400);
@@ -1132,7 +1132,7 @@ test("import preview and backup round trip", async ({ page }) => {
     mimeType: "application/json",
     buffer: (await import("node:fs")).readFileSync(file),
   });
-  await expect(page.getByText("Restored 78 edited cases and 0 times.")).toBeVisible();
+  await expect(page.getByText("Restored 119 edited cases and 0 times.")).toBeVisible();
   await page.getByRole("link", { name: "Library" }).click();
   await expect(page.getByTestId("PLL-T")).toContainText("Tee");
 });
@@ -1171,7 +1171,7 @@ test("every case draws, and 3D plays", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await login(page);
   for (const card of await page.locator("main li").all()) await card.scrollIntoViewIfNeeded();
-  await expect(page.locator("twisty-player")).toHaveCount(78, { timeout: 20000 });
+  await expect(page.locator("twisty-player")).toHaveCount(119, { timeout: 20000 });
   await expect(page.getByText("Cannot draw")).toHaveCount(0);
   await page.goto(`${PRIVATE}/algs/PLL-Aa`);
   for (const b of ["Clockwise", "Counterclockwise", "Flip", "Play", "Reset view"])

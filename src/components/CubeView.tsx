@@ -8,21 +8,28 @@ import type { CaseSet } from "@/lib/types";
 /*
  * cubing.js masks stickers by home piece. We show the cube after z2, so the
  * yellow last layer is made of the D pieces (indices 4-7). For OLL only the
- * yellow facelet of those pieces keeps its color.
+ * yellow facelet of those pieces keeps its color. For F2L the whole last
+ * layer is grey, so the pair is all that stands out up there.
  */
 const facelets = (n: number, first: string, rest: string) =>
   Array.from({ length: n }, (_, i) => (i === 0 ? first : rest));
-const orbit = (count: number, n: number) => ({
-  pieces: Array.from({ length: count }, (_, i) => ({
-    facelets: i >= 4 && i < 8 ? facelets(n, "regular", "ignored") : facelets(n, "regular", "regular"),
-  })),
-});
-const OLL_MASK = {
-  orbits: {
-    EDGES: orbit(12, 2),
-    CORNERS: orbit(8, 3),
-    CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: facelets(4, "regular", "regular") })) },
-  },
+function lastLayerMask(yellow: string) {
+  const orbit = (count: number, n: number) => ({
+    pieces: Array.from({ length: count }, (_, i) => ({
+      facelets: i >= 4 && i < 8 ? facelets(n, yellow, "ignored") : facelets(n, "regular", "regular"),
+    })),
+  });
+  return {
+    orbits: {
+      EDGES: orbit(12, 2),
+      CORNERS: orbit(8, 3),
+      CENTERS: { pieces: Array.from({ length: 6 }, () => ({ facelets: facelets(4, "regular", "regular") })) },
+    },
+  };
+}
+const MASKS: Partial<Record<CaseSet, object>> = {
+  OLL: lastLayerMask("regular"),
+  F2L: lastLayerMask("ignored"),
 };
 
 const FADE_MS = 120;
@@ -63,7 +70,7 @@ export function CubeView({
   const [drawn, setDrawn] = useState(false);
   const shown = useRef<TwistyPlayer | null>(null);
 
-  // Thumbnails wait until they are near the viewport, so a 78 card grid stays fast.
+  // Thumbnails wait until they are near the viewport, so a 119 card grid stays fast.
   useEffect(() => {
     if (visible || !host.current) return;
     const seen = new IntersectionObserver(
@@ -88,7 +95,8 @@ export function CubeView({
         if (cancelled || !host.current) return;
         player = new TwistyPlayer({
           puzzle: "3x3x3",
-          visualization: view === "3D" ? "3D" : "experimental-2D-LL",
+          // A last layer view says nothing about F2L.
+          visualization: view === "3D" || set === "F2L" ? "3D" : "experimental-2D-LL",
           experimentalSetupAlg: ["z2", preAuf, setup].filter(Boolean).join(" "),
           alg: playable && drawnAlg === alg ? cleanAlg(alg) : "",
           background: "none",
@@ -97,7 +105,7 @@ export function CubeView({
           cameraLatitude: 32,
           // Seen from the right, the case looks turned clockwise.
           cameraLongitude: playable ? ((28 + 90 * AUFS.indexOf(auf) + 180) % 360) - 180 : 28,
-          ...(set === "OLL" ? { experimentalStickeringMaskOrbits: OLL_MASK as never } : {}),
+          ...(MASKS[set] ? { experimentalStickeringMaskOrbits: MASKS[set] as never } : {}),
         });
         player.style.width = "100%";
         player.style.height = "100%";

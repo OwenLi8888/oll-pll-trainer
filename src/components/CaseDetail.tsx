@@ -21,7 +21,7 @@ import { aufOf, checkSameCase, isReadable } from "@/lib/cube";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
-import { STATUSES, type Case, type Status } from "@/lib/types";
+import { SOURCE, STATUSES, type Case, type Status } from "@/lib/types";
 
 export function CaseDetail({ id }: { id: string }) {
   const { cases, canWrite, ready, sync } = useStore();
@@ -62,7 +62,7 @@ export function CaseDetail({ id }: { id: string }) {
           <div>
             <h1 className="text-2xl font-semibold">{c.displayName}</h1>
             <p className="text-sm text-muted-foreground">
-              {`${c.set} #${c.number}, ${c.group}, JPerm name: ${c.jpermName}`}
+              {`${c.set} #${c.number}, ${c.group}, ${SOURCE[c.set]} name: ${c.jpermName}`}
             </p>
             <p className="text-sm text-muted-foreground" data-testid="seen">
               {c.seen.lastAt
@@ -275,7 +275,7 @@ function Editor({ c }: { c: Case }) {
           />
         </label>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>JPerm:</span>
+          <span>{`${SOURCE[c.set]}:`}</span>
           {jperm.map((a) => (
             <button
               key={a}
@@ -351,7 +351,7 @@ function Editor({ c }: { c: Case }) {
 function Algs({ c }: { c: Case }) {
   const rows = [
     { alg: c.defaultAlg, from: "Default" },
-    ...(c.jpermAlg === c.defaultAlg ? [] : [{ alg: c.jpermAlg, from: "JPerm" }]),
+    ...(c.jpermAlg === c.defaultAlg ? [] : [{ alg: c.jpermAlg, from: SOURCE[c.set] }]),
     ...c.algs.map((alg) => ({ alg, from: null })),
   ];
   return (

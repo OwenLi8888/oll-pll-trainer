@@ -51,7 +51,7 @@ test("processor reads a session and sends results with its token only", async ({
   expect(body.session).toMatchObject({ id: "rec1", view: "UF", beeps: true });
   expect(body.solves.map((s: { solveId: string }) => s.solveId)).toEqual(["s1", "s2"]);
   expect(body.solves[0]).toMatchObject({ scramble: "R U", startedAt: 1767225610000.5, stoppedAt: 1767225618000.5 });
-  expect(body.algs).toHaveLength(78);
+  expect(body.algs).toHaveLength(119);
   expect((await request.get(`${PRIVATE}/api/processor?session=__proto__`, { headers: bearer })).status()).toBe(404);
 
   const api = `${PRIVATE}/api/solves`;

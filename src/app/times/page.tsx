@@ -27,7 +27,7 @@ import {
   type Result,
   type Summary,
 } from "@/lib/times";
-import { STATUSES, type Case, type Status } from "@/lib/types";
+import { SETS, STATUSES, type Case, type Status } from "@/lib/types";
 
 const TABS = ["Solves", "By case", "By session", "Graph", "Weak cases"] as const;
 type Tab = (typeof TABS)[number];
@@ -68,7 +68,7 @@ export default function TimesPage() {
   const { cases, solves, sessions, canWrite, sync, trainerSettings } = useStore();
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedMode, setPickedMode] = useState<Mode | null>(null);
-  const [filter, setFilter] = useState("all"); // "all", "OLL", "PLL" or a case id
+  const [filter, setFilter] = useState("all"); // "all", a set or a case id
   const [status, setStatus] = useState<Status | "all">("all");
   const [pickedTab, setTab] = useState<Tab>("Solves");
 
@@ -244,8 +244,9 @@ export default function TimesPage() {
               onChange={(e) => setFilter(e.target.value)}
             >
               <option value="all">All cases</option>
-              <option value="OLL">All OLL</option>
-              <option value="PLL">All PLL</option>
+              {SETS.map((s) => (
+                <option key={s} value={s}>{`All ${s}`}</option>
+              ))}
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>
                   {caseName(c)}

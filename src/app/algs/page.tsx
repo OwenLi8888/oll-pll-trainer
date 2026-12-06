@@ -16,9 +16,8 @@ import { aufOf } from "@/lib/cube";
 import { activeAlg, caseName, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { groupKey } from "@/lib/trainer";
-import { STATUSES, type Case, type CaseSet, type Status } from "@/lib/types";
+import { SETS, STATUSES, type Case, type CaseSet, type Status } from "@/lib/types";
 
-const SETS: CaseSet[] = ["OLL", "PLL"];
 const GROUPS = [...new Set(SEED.map(groupKey))];
 type SetFilter = CaseSet | "all";
 

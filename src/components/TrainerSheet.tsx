@@ -26,7 +26,7 @@ import {
   TURN_NAMES,
   type TrainerSettings,
 } from "@/lib/trainer";
-import type { CaseSet } from "@/lib/types";
+import { SETS, type CaseSet } from "@/lib/types";
 
 const GROUPS = [...new Set(SEED.map(groupKey))];
 
@@ -54,7 +54,12 @@ export function TrainerSheet({
   onStart,
 }: Props) {
   const set = (patch: Partial<TrainerSettings>) => onChange({ ...settings, ...patch });
-  const sets = settings.sets.length === 2 ? "both" : (settings.sets[0] ?? "");
+  const sets =
+    settings.sets.length === SETS.length
+      ? "all"
+      : settings.sets.length === 2 && !settings.sets.includes("F2L")
+        ? "both"
+        : (settings.sets[0] ?? "");
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label key={label} className="flex min-h-7 items-center justify-between gap-4">
       <span className="text-[0.8rem]">{label}</span>
@@ -85,21 +90,34 @@ export function TrainerSheet({
                 </Button>
               </Section>
             ) : (
-              <Section title="Cases">
+              <Section
+                title="Cases"
+                action={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={review.length === 0}
+                    title="Learning, plus learned but not seen for a week"
+                    onClick={() => set({ only: review })}
+                  >
+                    {`Review (${review.length})`}
+                  </Button>
+                }
+              >
                 <div className="flex flex-wrap items-center gap-2">
                   <Tabs
                     value={sets}
                     onValueChange={(v) => {
-                      const next: CaseSet[] = v === "both" ? ["OLL", "PLL"] : [v as CaseSet];
+                      const next: CaseSet[] = v === "all" ? SETS : v === "both" ? ["OLL", "PLL"] : [v as CaseSet];
                       // Drop group picks from a set that is now off, or the pool would be empty.
                       const groups = settings.groups.filter((g) => next.some((s) => g.startsWith(s)));
                       set({ sets: next, groups });
                     }}
                   >
                     <TabsList aria-label="Set">
-                      {["OLL", "PLL", "both"].map((s) => (
-                        <TabsTrigger key={s} value={s} className="px-3" aria-controls={undefined}>
-                          {s === "both" ? "Both" : s}
+                      {[...SETS, "both", "all"].map((s) => (
+                        <TabsTrigger key={s} value={s} className="px-3" aria-controls={undefined} title={s === "both" ? "OLL and PLL" : undefined}>
+                          {s === "both" ? "LL" : s === "all" ? "All" : s}
                         </TabsTrigger>
                       ))}
                     </TabsList>
@@ -109,14 +127,6 @@ export function TrainerSheet({
                     value={settings.groups}
                     onChange={(groups) => set({ groups })}
                   />
-                  <Button
-                    variant="outline"
-                    disabled={review.length === 0}
-                    title="Learning, plus learned but not seen for a week"
-                    onClick={() => set({ only: review })}
-                  >
-                    {`Review (${review.length})`}
-                  </Button>
                 </div>
                 <StatusToggles
                   label="Statuses"
@@ -233,10 +243,13 @@ export function TrainerSheet({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="font-medium">{title}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-medium">{title}</h3>
+        {action}
+      </div>
       {children}
     </section>
   );
