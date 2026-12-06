@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed.json";
-import { aufOf, checkSameCase, cleanAlg, lastLayerProblem, netRotation, parseAlg, readableAlg, setupMoves } from "@/lib/cube";
+import { aufOf, checkSameCase, cleanAlg, caseProblem, netRotation, parseAlg, readableAlg, setupMoves } from "@/lib/cube";
 import type { SeedCase } from "@/lib/types";
 
 const T = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -47,7 +47,16 @@ describe("checkSameCase", () => {
     expect((await checkSameCase("PLL", "", T)).ok).toBe(false);
   });
   it("knows an OLL alg is not a PLL alg", async () => {
-    expect(await lastLayerProblem("PLL", byId("OLL-21").jpermAlg)).toMatch(/orientation/);
+    expect(await caseProblem("PLL", byId("OLL-21").jpermAlg)).toMatch(/orientation/);
+  });
+  it("matches F2L algs by the front right pair, whatever the rotation or AUF", async () => {
+    // F2L 2 is the same insert seen from the side, and an AUF does not change a case.
+    expect(await checkSameCase("F2L", "F' U' F", "y' R' U' R")).toEqual({ ok: true });
+    expect(await checkSameCase("F2L", "U2 R U R'", "R U R'")).toEqual({ ok: true });
+    expect((await checkSameCase("F2L", "R U R'", "U R U' R'")).ok).toBe(false);
+    expect(await caseProblem("F2L", "L U L'")).toMatch(/another slot/);
+    expect(await caseProblem("F2L", "U")).toMatch(/front right/);
+    expect(await caseProblem("F2L", byId("PLL-T").jpermAlg)).toMatch(/front right/);
   });
 });
 

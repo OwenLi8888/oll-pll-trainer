@@ -16,13 +16,13 @@ const withCase = (id: string, status: "white" | "yellow" | "green", updatedAt: s
 describe("overlay", () => {
   it("starts every case with its default alg and status", () => {
     const cases = buildCases(emptyState());
-    expect(cases).toHaveLength(78);
+    expect(cases).toHaveLength(119);
     expect(cases.every((c) => c.myAlg === null && c.notes === "")).toBe(true);
     for (const c of cases) {
       const d = DEFAULTS[c.id];
       expect([activeAlg(c), c.status], c.id).toEqual([d?.alg ?? c.jpermAlg, d?.status ?? "white"]);
     }
-    expect(cases.filter((c) => !DEFAULTS[c.id]).map((c) => c.id)).toEqual(["OLL-13", "OLL-39", "OLL-55"]);
+    expect(cases.filter((c) => !DEFAULTS[c.id] && c.set !== "F2L").map((c) => c.id)).toEqual(["OLL-13", "OLL-39", "OLL-55"]);
     expect(activeAlg(cases[2])).toBe("f R U R' U' f' U' F R U R' U' F'");
     expect(cases[0].displayName).toBe(SEED[0].jpermName);
   });
@@ -227,7 +227,8 @@ describe("trainer", () => {
   it("filters by any combination", () => {
     const cases = buildCases({ ...emptyState(), cases: { ...white, "PLL-T": { status: "green", updatedAt: T1 } } });
     const n = (s: object) => cases.filter((c) => inPool(c, { ...DEFAULT_SETTINGS, ...s })).length;
-    expect(n({})).toBe(78);
+    expect(n({})).toBe(78); // F2L is not in the trainer until picked
+    expect(n({ sets: ["F2L"] })).toBe(41);
     expect(n({ sets: ["PLL"] })).toBe(21);
     expect(n({ statuses: ["green"] })).toBe(1);
     expect(n({ statuses: [] })).toBe(0);

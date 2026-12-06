@@ -48,8 +48,8 @@ describe("steps of a solve", () => {
     expect(splits.Cross! + splits.F2L! + splits.OLL! + splits.PLL!).toBe(a.end);
   });
 
-  it("names all 78 cases with any AUF, however the cube is turned", async () => {
-    for (const [n, c] of SEED.entries()) {
+  it("names all 78 last layer cases with any AUF, however the cube is turned", async () => {
+    for (const [n, c] of SEED.filter((s) => s.set !== "F2L").entries()) {
       const hold = ["", "y", "y2", "y'"][(n >> 2) % 4];
       // Some algs end with the cube tipped, so it goes back upright before the AUF.
       const upright = new Alg(await netRotation(new Alg(cleanAlg(c.jpermAlg)))).invert().toString();

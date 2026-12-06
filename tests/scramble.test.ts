@@ -5,7 +5,7 @@ import { AUFS, f2lSolved, getKPuzzle, llOriented, netRotation, parseAlg, solvedU
 import { caseScramble, fullScramble, lastLayerPattern } from "@/lib/scramble";
 import type { SeedCase } from "@/lib/types";
 
-const cases = seed as SeedCase[];
+const cases = (seed as SeedCase[]).filter((c) => c.set !== "F2L");
 const solved = async () => (await getKPuzzle()).defaultPattern();
 const tPerm = cases.find((c) => c.id === "PLL-T")!.jpermAlg;
 

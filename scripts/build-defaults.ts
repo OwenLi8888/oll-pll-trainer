@@ -103,7 +103,7 @@ async function main() {
     }
   }
   const left = seed.filter((c) => !defaults[c.id]).map((c) => c.id);
-  console.log(`${Object.keys(defaults).length} defaults, JPerm's kept for ${left.join(", ") || "none"}`);
+  console.log(`${Object.keys(defaults).length} defaults, source algs kept for ${left.join(", ") || "none"}`);
   if (failures.length) {
     console.error(`${failures.length} failures:\n  ${failures.join("\n  ")}`);
     process.exit(1);

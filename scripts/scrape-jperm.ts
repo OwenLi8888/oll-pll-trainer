@@ -4,7 +4,7 @@
  * page shows comes from /lib/oll.js and /lib/pll.js. The files are read as text
  * and never executed. No images are downloaded.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { CaseSet, SeedCase } from "../src/lib/types";
 
 const STRING = String.raw`"(?:[^"\\]|\\.)*"`;
@@ -37,7 +37,12 @@ async function scrape(set: CaseSet, expected: number): Promise<SeedCase[]> {
 }
 
 async function main() {
-  const seed = [...(await scrape("OLL", 57)), ...(await scrape("PLL", 21))];
+  const scraped = [...(await scrape("OLL", 57)), ...(await scrape("PLL", 21))];
+  // F2L comes from scrape-speedcube.ts and is kept.
+  const old = existsSync("data/seed.json")
+    ? (JSON.parse(readFileSync("data/seed.json", "utf8")) as SeedCase[])
+    : [];
+  const seed = [...scraped, ...old.filter((c) => c.set === "F2L")];
   mkdirSync("data", { recursive: true });
   writeFileSync("data/seed.json", JSON.stringify(seed, null, 2) + "\n");
   console.log(`wrote ${seed.length} cases to data/seed.json`);

@@ -108,9 +108,35 @@ export function llSolved({ patternData: { EDGES, CORNERS } }: KPattern): boolean
 }
 export const solvedUpToAuf = (p: KPattern): boolean => AUFS.some((u) => llSolved(p.applyAlg(u)));
 
+/*
+ * F2L cases are for the front right slot: edge FR (8) and corner DFR (4).
+ * The cross and the other three slots start solved.
+ */
+const PAIR_EDGE = 8;
+const PAIR_CORNER = 4;
+const OTHER_EDGES = [4, 5, 6, 7, 9, 10, 11];
+const OTHER_CORNERS = [5, 6, 7];
+
+const inPlace = (o: { pieces: number[]; orientation: number[] }, i: number) =>
+  o.pieces[i] === i && o.orientation[i] === 0;
+
+/** Where the front right pair is: position and twist of its edge, then of its corner. */
+function pairAt({ patternData: { EDGES, CORNERS } }: KPattern): number[] {
+  const e = EDGES.pieces.indexOf(PAIR_EDGE);
+  const c = CORNERS.pieces.indexOf(PAIR_CORNER);
+  return [e, EDGES.orientation[e], c, CORNERS.orientation[c]];
+}
+
+/** Where the pair's edge and corner start, in words. Used to group the F2L cases. */
+export async function pairPlace(algText: string): Promise<{ edge: "top" | "slot"; corner: "top" | "slot"; whiteUp: boolean }> {
+  const [e, , c, twist] = pairAt(await casePattern(algText));
+  return { edge: e < 4 ? "top" : "slot", corner: c < 4 ? "top" : "slot", whiteUp: c < 4 && twist === 0 };
+}
+
 /**
  * Identifies which case an alg solves, ignoring AUF before and after.
- * OLL compares orientation only; PLL compares the full permutation.
+ * OLL compares orientation only; PLL compares the full permutation;
+ * F2L compares where the front right pair is.
  */
 export async function caseSignature(set: CaseSet, algText: string): Promise<string> {
   return signatureOf(set, (await getKPuzzle()).algToTransformation(await setupMoves(algText)));
@@ -122,10 +148,12 @@ export function signatureOf(set: CaseSet, setup: KTransformation): string {
   const keys: string[] = [];
   for (const pre of AUFS)
     for (const post of AUFS) {
-      const { EDGES: e, CORNERS: c } = solved
-        .applyAlg(pre)
-        .applyTransformation(setup)
-        .applyAlg(post).patternData;
+      const p = solved.applyAlg(pre).applyTransformation(setup).applyAlg(post);
+      if (set === "F2L") {
+        keys.push(JSON.stringify(pairAt(p)));
+        continue;
+      }
+      const { EDGES: e, CORNERS: c } = p.patternData;
       const ori = [e.orientation.slice(0, 4), c.orientation.slice(0, 4)];
       keys.push(
         JSON.stringify(set === "OLL" ? ori : [...ori, e.pieces.slice(0, 4), c.pieces.slice(0, 4)]),
@@ -134,13 +162,20 @@ export function signatureOf(set: CaseSet, setup: KTransformation): string {
   return keys.sort()[0];
 }
 
-/** Explains why an alg is not a legitimate OLL/PLL alg, or returns null when it is. */
-export async function lastLayerProblem(set: CaseSet, algText: string): Promise<string | null> {
+/** Explains why an alg is not a legitimate alg for its set, or returns null when it is. */
+export async function caseProblem(set: CaseSet, algText: string): Promise<string | null> {
   let start: KPattern;
   try {
     start = await casePattern(algText);
   } catch (e) {
     return `does not parse: ${(e as Error).message}`;
+  }
+  if (set === "F2L") {
+    const { EDGES, CORNERS } = start.patternData;
+    if (!OTHER_EDGES.every((i) => inPlace(EDGES, i)) || !OTHER_CORNERS.every((i) => inPlace(CORNERS, i)))
+      return "breaks the cross or another slot";
+    if (inPlace(EDGES, PAIR_EDGE) && inPlace(CORNERS, PAIR_CORNER)) return "does not change the front right slot";
+    return null;
   }
   if (!f2lSolved(start)) return "breaks F2L";
   if (set === "OLL" && llOriented(start)) return "does not change last layer orientation";
@@ -157,7 +192,7 @@ export async function checkSameCase(
   candidate: string,
   reference: string,
 ): Promise<AlgCheck> {
-  const problem = await lastLayerProblem(set, candidate);
+  const problem = await caseProblem(set, candidate);
   if (problem) return { ok: false, message: `This alg ${problem}.` };
   const [a, b] = await Promise.all([
     caseSignature(set, candidate),

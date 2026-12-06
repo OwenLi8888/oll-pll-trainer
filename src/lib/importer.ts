@@ -1,5 +1,5 @@
 import { cleanAlg } from "./cube";
-import type { Case, CaseSet } from "./types";
+import { isSet, SET_SIZE, SETS, type Case, type CaseSet } from "./types";
 
 export type ImportRow = { set: CaseSet; number: number; alg: string; name?: string };
 export type ImportResult = { rows: ImportRow[]; errors: string[] };
@@ -55,8 +55,8 @@ export function parseImport(text: string): ImportResult {
     const set = String(r.set ?? "").trim().toUpperCase();
     const number = Number(r.number);
     const alg = typeof r.alg === "string" ? cleanAlg(r.alg) : "";
-    if (set !== "OLL" && set !== "PLL") errors.push(`${where}: set must be OLL or PLL`);
-    else if (!Number.isInteger(number) || number < 1 || number > (set === "OLL" ? 57 : 21))
+    if (!isSet(set)) errors.push(`${where}: set must be ${SETS.join(", ")}`);
+    else if (!Number.isInteger(number) || number < 1 || number > SET_SIZE[set])
       errors.push(`${where}: no such case ${set} ${String(r.number)}`);
     else if (!alg) errors.push(`${where}: alg is missing`);
     else if (alg.length > 500) errors.push(`${where}: alg is too long`);

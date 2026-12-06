@@ -12,7 +12,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "scrape": "tsx scripts/scrape-jperm.ts",
+    "scrape": "tsx scripts/scrape-jperm.ts && tsx scripts/scrape-speedcube.ts",
     "defaults": "tsx scripts/build-defaults.ts",
     "validate": "tsx scripts/validate-seed.ts && tsx scripts/build-defaults.ts --check",
     "secrets": "node scripts/check-secrets.mjs --tree",

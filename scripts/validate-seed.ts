@@ -5,11 +5,11 @@ import {
   caseSignature,
   checkSameCase,
   f2lSolved,
-  lastLayerProblem,
+  caseProblem,
   llOriented,
   solvedUpToAuf,
 } from "../src/lib/cube";
-import type { SeedCase } from "../src/lib/types";
+import { SET_SIZE, SETS, type SeedCase } from "../src/lib/types";
 
 // Anything beyond these keys could be personal data that does not belong here.
 const KEYS = "group,id,jpermAlg,jpermAltAlgs,jpermName,number,set";
@@ -19,10 +19,8 @@ async function main() {
   const failures: string[] = [];
   let algs = 0;
 
-  for (const [set, expected] of [
-    ["OLL", 57],
-    ["PLL", 21],
-  ] as const) {
+  for (const set of SETS) {
+    const expected = SET_SIZE[set];
     const numbers = seed
       .filter((c) => c.set === set)
       .map((c) => c.number)
@@ -36,13 +34,14 @@ async function main() {
   for (const c of seed) {
     if (Object.keys(c).sort().join() !== KEYS) failures.push(`${c.id}: unexpected fields`);
     algs++;
-    const problem = await lastLayerProblem(c.set, c.jpermAlg);
+    const problem = await caseProblem(c.set, c.jpermAlg);
     if (problem) {
       failures.push(`${c.id}: ${c.jpermAlg}  (${problem})`);
       continue;
     }
     const end = await afterSolving(c.jpermAlg);
-    const solved = c.set === "OLL" ? f2lSolved(end) && llOriented(end) : solvedUpToAuf(end);
+    const solved =
+      c.set === "F2L" ? f2lSolved(end) : c.set === "OLL" ? f2lSolved(end) && llOriented(end) : solvedUpToAuf(end);
     if (!solved) failures.push(`${c.id}: ${c.jpermAlg}  (does not solve its own case)`);
 
     // Undo-then-redo always solves, so also require that no two cases match.

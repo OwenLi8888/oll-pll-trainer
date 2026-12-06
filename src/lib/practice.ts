@@ -58,7 +58,7 @@ export function setAverages(cases: Case[], forms: Map<string, Form>): Record<Cas
       .filter((m): m is number => m !== null);
     return means.length ? means.reduce((a, b) => a + b, 0) / means.length : null;
   };
-  return { OLL: average("OLL"), PLL: average("PLL") };
+  return { F2L: average("F2L"), OLL: average("OLL"), PLL: average("PLL") };
 }
 
 export type Need = { id: string; weight: number; reason: string };

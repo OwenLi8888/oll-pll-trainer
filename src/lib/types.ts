@@ -1,11 +1,18 @@
-export type CaseSet = "OLL" | "PLL";
+export type CaseSet = "F2L" | "OLL" | "PLL";
+export const SETS: CaseSet[] = ["F2L", "OLL", "PLL"];
+export const isSet = (v: string): v is CaseSet => (SETS as string[]).includes(v);
+/** How many cases each set has. */
+export const SET_SIZE: Record<CaseSet, number> = { F2L: 41, OLL: 57, PLL: 21 };
+export const SEED_SIZE = SETS.reduce((n, s) => n + SET_SIZE[s], 0);
+/** Where each set's own algs and names come from. */
+export const SOURCE: Record<CaseSet, string> = { F2L: "SpeedCube", OLL: "JPerm", PLL: "JPerm" };
 /** white = don't know, yellow = learning, green = learned */
 export type Status = "white" | "yellow" | "green";
 export const STATUSES: Status[] = ["white", "yellow", "green"];
 
-/** Static JPerm data. Never edited by the app. */
+/** Static data from JPerm (OLL, PLL) and SpeedCube (F2L). Never edited by the app. The jperm fields hold either source. */
 export type SeedCase = {
-  id: string; // "OLL-21", "PLL-T"
+  id: string; // "OLL-21", "PLL-T", "F2L-5"
   set: CaseSet;
   number: number;
   jpermName: string;
