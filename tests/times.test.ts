@@ -160,15 +160,23 @@ describe("saved times", () => {
 });
 
 describe("moving solves to another kind", () => {
-  it("only moves whole-cube solves between whole-cube kinds", () => {
+  it("moves between the kinds the timer times, but not trainer drills", () => {
     expect(canMove("cross", "333")).toBe(true);
     expect(canMove("333", "pair")).toBe(true);
+    expect(canMove("cross", "oll")).toBe(true);
+    expect(canMove("oll", "pll")).toBe(true);
     expect(canMove("cross", "cross")).toBe(false);
-    // These are each of one case, so a time cannot become one.
-    for (const other of ["drill", "oll", "pll"] as const) {
-      expect(canMove("cross", other)).toBe(false);
-      expect(canMove(other, "333")).toBe(false);
-    }
+    expect(canMove("cross", "drill")).toBe(false);
+    expect(canMove("drill", "oll")).toBe(false);
+  });
+  it("forgets the case, since no other kind decides it", () => {
+    const oll = solve({ caseId: "OLL-21", mode: "oll" });
+    expect(movedTo(oll, "pll").caseId).toBe("");
+    expect(movedTo(oll, "333").caseId).toBe("");
+    // A time moved to OLL keeps its case unknown through a save, but a drill must have one.
+    const moved = movedTo(solve({ caseId: "", mode: "cross" }), "oll");
+    expect(parseState(withSolves({ a: moved })).solves.a).toMatchObject({ mode: "oll", caseId: "" });
+    expect(parseState(withSolves({ a: solve({ caseId: "" }) })).solves.a).toBeUndefined();
   });
   it("keeps the time, penalty and scramble but drops stage times", () => {
     const before = solve({ caseId: "", mode: "pair", ms: 9000, penalty: "+2", scramble: "R U", splits: [2000, 7000] });

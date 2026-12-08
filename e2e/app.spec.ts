@@ -911,9 +911,23 @@ test("solves timed as the wrong kind move to the right one, and back", async ({ 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(total).toHaveText("4");
   await expect(page.getByTestId("stage-stats")).toContainText("Stages, from 1 solve");
+
+  // A time moved to OLL has no case, since a full scramble does not decide one.
+  await kind.selectOption("Cross");
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("checkbox", { name: "Select solve 1," }).click();
+  await page.getByTestId("move-bar").getByRole("button", { name: "Move to OLL" }).click();
+  await kind.selectOption("OLL");
+  await expect(total).toHaveText("1");
+  await expect(page.getByRole("table", { name: "Solves" })).toContainText("Not known");
+  await page.getByRole("combobox", { name: "Cases" }).selectOption("OLL");
+  await expect(total).toHaveText("0"); // not counted under any one case
+  await page.getByRole("combobox", { name: "Cases" }).selectOption("all");
+  await page.getByRole("button", { name: "By case" }).click();
+  await expect(page.getByRole("table", { name: "Cases" }).locator("tbody tr")).toHaveCount(0);
 });
 
-test("solves of one case cannot be moved", async ({ page }) => {
+test("trainer drills cannot be moved", async ({ page }) => {
   await login(page);
   await page.request.put(`${PRIVATE}/api/state`, {
     data: { version: 1, cases: {}, solves: { a: { sessionId: "default", caseId: "PLL-T", ms: 1000, at: new Date().toISOString() } } },

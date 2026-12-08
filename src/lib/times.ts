@@ -1,11 +1,11 @@
 /* Solve times and the statistics on them, using the usual speedcubing (WCA style) rules. */
 
-import { MODES, TIMER_MODES, type Mode } from "./modes";
+import { TIMER_MODES, type Mode } from "./modes";
 
 export type Penalty = "+2" | "DNF";
 
 export type Solve = {
-  caseId: string; // "" for modes that are not of one case
+  caseId: string; // "" for modes that are not of one case, and for OLL and PLL times moved from another kind
   sessionId: string;
   ms: number; // raw time, before any penalty
   penalty?: Penalty;
@@ -45,15 +45,20 @@ export const solveMode = (s: Pick<Solve, "mode">): Mode => s.mode ?? "drill";
 
 /**
  * Kinds a solve can be moved between after the fact, for times recorded under
- * the wrong one. Only whole-cube kinds: OLL, PLL and drills are each of one case.
+ * the wrong one: every kind the Timer page times. Trainer drills time spotting
+ * and doing one case, which no other kind does.
  */
-export const MOVABLE_MODES = TIMER_MODES.filter((m) => MODES[m].set === undefined);
+export const MOVABLE_MODES: readonly Mode[] = TIMER_MODES;
 export const canMove = (from: Mode, to: Mode) =>
   from !== to && MOVABLE_MODES.some((m) => m === from) && MOVABLE_MODES.some((m) => m === to);
 
-/** The solve as a solve of another kind. Its stage times were of the old kind's stages, so they go. */
+/**
+ * The solve as a solve of another kind. Its stage times were of the old kind's
+ * stages, so they go. So does its case: an OLL case is not a PLL case, and a
+ * full scramble does not decide either, so a time moved to OLL or PLL has no case.
+ */
 export function movedTo<T extends Solve>(solve: T, mode: Mode): T {
-  const moved = { ...solve, mode };
+  const moved = { ...solve, mode, caseId: "" };
   delete moved.splits;
   return moved;
 }

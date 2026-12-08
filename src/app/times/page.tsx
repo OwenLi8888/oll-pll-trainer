@@ -34,8 +34,8 @@ import { SETS, STATUSES, type Case, type Status } from "@/lib/types";
 const TABS = ["Solves", "By case", "By session", "Graph", "Weak cases"] as const;
 type Tab = (typeof TABS)[number];
 
-// `c` is only used in modes where every solve has a case.
-type SolveRow = { n: number; solve: TimedSolve; c: Case; mo3: Result; ao5: Result; ao12: Result };
+// `c` is only used in modes of one case, and is missing for OLL and PLL times moved from another kind.
+type SolveRow = { n: number; solve: TimedSolve; c?: Case; mo3: Result; ao5: Result; ao12: Result };
 type CaseRow = { c: Case; stats: Summary; stages: Result[] };
 type SessionRow = { id: string; name: string; stats: Summary };
 
@@ -95,13 +95,15 @@ export default function TimesPage() {
       solves.filter((s) => {
         if (solveMode(s) !== mode) return false;
         const c = byId.get(s.caseId);
-        if (!c) return true; // not a solve of one case, so the case filters do not apply
+        // Not a solve of one case, so the case filters do not apply; or a case that is not known,
+        // which only "all" can include.
+        if (!c) return !ofCase || (filter === "all" && status === "all");
         return (
           (filter === "all" || c.set === filter || c.id === filter) &&
           (status === "all" || c.status === status)
         );
       }),
-    [solves, byId, filter, status, mode],
+    [solves, byId, filter, status, mode, ofCase],
   );
   const shown = useMemo(
     () => (session === "all" ? matching : matching.filter((s) => s.sessionId === session)),
@@ -135,7 +137,7 @@ export default function TimesPage() {
     return shown.map((solve, i) => ({
       n: i + 1,
       solve,
-      c: byId.get(solve.caseId)!,
+      c: byId.get(solve.caseId),
       mo3: mo3[i],
       ao5: ao5[i],
       ao12: ao12[i],
@@ -143,7 +145,7 @@ export default function TimesPage() {
   }, [shown, results, byId]);
   const caseRows = useMemo<CaseRow[]>(
     () =>
-      [...groupSolves(shown, (s) => s.caseId)].map(([id, xs]) => ({
+      [...groupSolves(shown, (s) => s.caseId)].filter(([id]) => byId.has(id)).map(([id, xs]) => ({
         c: byId.get(id)!,
         stats: summarize(xs),
         stages: stageStats(
@@ -167,16 +169,19 @@ export default function TimesPage() {
         {caseName(c)}
       </Link>
     );
-    const statusColumn = <T extends { c: Case }>(): Column<T> => ({
+    const statusColumn = <T extends { c?: Case }>(): Column<T> => ({
       name: "Status",
-      value: (r) => STATUSES.indexOf(r.c.status),
-      cell: (r) => (
-        <StatusChip
-          status={r.c.status}
-          name={r.c.displayName}
-          onChange={canWrite ? (next) => editCases([r.c.id], { status: next }) : undefined}
-        />
-      ),
+      value: (r) => (r.c ? STATUSES.indexOf(r.c.status) : null),
+      cell: ({ c }) =>
+        c ? (
+          <StatusChip
+            status={c.status}
+            name={c.displayName}
+            onChange={canWrite ? (next) => editCases([c.id], { status: next }) : undefined}
+          />
+        ) : (
+          "-"
+        ),
     });
     const timeColumn = (name: string, get: (r: SolveRow) => Result): Column<SolveRow> => ({
       name,
@@ -198,7 +203,12 @@ export default function TimesPage() {
       ),
       ...(ofCase
         ? [
-            { name: "Case", value: (r: SolveRow) => r.c.id, cell: (r: SolveRow) => caseLink(r.c) },
+            {
+              name: "Case",
+              value: (r: SolveRow) => r.c?.id ?? null,
+              cell: (r: SolveRow) =>
+                r.c ? caseLink(r.c) : <span className="text-muted-foreground">Not known</span>,
+            },
             statusColumn<SolveRow>(),
           ]
         : []),
