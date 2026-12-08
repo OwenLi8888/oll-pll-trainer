@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useOpenedFilter } from "@/components/useLibraryFilter";
 import { aufOf, checkSameCase, isReadable } from "@/lib/cube";
+import { matchesFilter } from "@/lib/library";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
@@ -28,8 +30,10 @@ export function CaseDetail({ id }: { id: string }) {
   const router = useRouter();
   const index = SEED.findIndex((s) => s.id === id);
   const c = cases[index];
-  const prev = SEED[index - 1]?.id;
-  const next = SEED[index + 1]?.id;
+  // Step through the cases the library showed. This one may no longer match, if its status changed.
+  const { filter, search } = useOpenedFilter();
+  const prev = cases.slice(0, index).findLast((x) => matchesFilter(x, filter))?.id;
+  const next = cases.slice(index + 1).find((x) => matchesFilter(x, filter))?.id;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -38,22 +42,35 @@ export function CaseDetail({ id }: { id: string }) {
       if ((e.target as HTMLElement).closest("input, textarea, select, [role=radiogroup], [role=img]"))
         return;
       const to = e.key === "ArrowLeft" ? prev : e.key === "ArrowRight" ? next : undefined;
-      if (to) router.push(`/algs/${to}`);
+      if (to) router.push(`/algs/${to}${search}`);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [prev, next, router]);
+  }, [prev, next, search, router]);
 
   return (
     <main className="mx-auto max-w-7xl px-6 pt-4 pb-16">
       <div className="mb-4 flex items-center gap-2">
         <Button asChild variant="ghost">
-          <Link href="/algs">Library</Link>
+          <Link href={`/algs${search}`}>
+            <ArrowLeftIcon />
+            Back to library
+          </Link>
         </Button>
         <span className="ml-auto" />
         <TooltipProvider>
-          <Step to={prev} name="Previous" keyName="Left arrow" icon={<ChevronLeftIcon />} />
-          <Step to={next} name="Next" keyName="Right arrow" icon={<ChevronRightIcon />} />
+          <Step
+            to={prev && `${prev}${search}`}
+            name="Previous"
+            keyName="Left arrow"
+            icon={<ChevronLeftIcon />}
+          />
+          <Step
+            to={next && `${next}${search}`}
+            name="Next"
+            keyName="Right arrow"
+            icon={<ChevronRightIcon />}
+          />
         </TooltipProvider>
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-2">
