@@ -1281,3 +1281,42 @@ test("an alg in my own notation keeps the picture", async ({ page }) => {
   await expect(card.locator("twisty-player")).toHaveCount(1);
   await expect(page.getByText("Cannot draw this alg")).toHaveCount(0);
 });
+
+test("opening a case and going back keeps the library's filters", async ({ page }) => {
+  await login(page);
+  const cards = page.locator("main li");
+  await page.getByRole("tab", { name: "OLL" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const edge = { position: { x: 4, y: 100 } };
+  await page.getByTestId("OLL-1").click(edge);
+  await page.getByTestId("OLL-3").click(edge);
+  const wait = synced(page);
+  await page.getByRole("group", { name: "Selected cases" }).getByRole("button", { name: "Learning" }).click();
+  await wait;
+  const toggles = page.getByRole("toolbar", { name: "Status filter" });
+  await toggles.getByRole("button", { name: "Learning" }).click();
+  await expect(page).toHaveURL(/\/algs\?set=OLL&status=yellow$/);
+  const ids = await cards.locator("[data-testid]").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  expect(ids.length).toBeGreaterThanOrEqual(2);
+  expect(ids.every((id) => id?.startsWith("OLL-"))).toBe(true);
+
+  await page.getByRole("link", { name: /^Edit / }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/algs/${ids[0]}[?]set=OLL&status=yellow$`));
+  await page.getByRole("link", { name: "Next" }).click(); // the next case shown, not the next number
+  await expect(page).toHaveURL(new RegExp(`/algs/${ids[1]}[?]`));
+  await page.getByRole("link", { name: "Back to library" }).click();
+  await expect(page.getByRole("tab", { name: "OLL" })).toHaveAttribute("aria-selected", "true");
+  await expect(toggles.getByRole("button", { name: "Learning" })).toHaveAttribute("aria-pressed", "true");
+  await expect(cards).toHaveCount(ids.length);
+
+  // The browser's back button and the menu's Library link come back to it too.
+  await page.getByRole("link", { name: /^Edit / }).first().click();
+  await expect(page.getByRole("link", { name: "Back to library" })).toBeVisible();
+  await page.goBack();
+  await expect(cards).toHaveCount(ids.length);
+  await page.getByRole("link", { name: /^Edit / }).first().click();
+  await expect(page.getByRole("link", { name: "Back to library" })).toBeVisible();
+  await page.locator("header").getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page).toHaveURL(/\/algs\?set=OLL&status=yellow$/);
+  await expect(cards).toHaveCount(ids.length);
+});
