@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ProgressChart } from "@/components/ProgressChart";
 import { SessionPicker } from "@/components/SessionPicker";
 import { SolveActions } from "@/components/SolveActions";
@@ -12,13 +13,14 @@ import { Button } from "@/components/ui/button";
 import { ALL_MODES, MODES, type Mode } from "@/lib/modes";
 import { weakest } from "@/lib/practice";
 import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
-import { editCases, saveTrainer, useStore } from "@/lib/store";
+import { editCases, moveSolves, restoreSolves, saveTrainer, useStore } from "@/lib/store";
 import {
   averages,
   averageOf,
   formatResult,
   formatSolve,
   meanOf,
+  MOVABLE_MODES,
   resultOf,
   rolling,
   solveMode,
@@ -71,6 +73,8 @@ export default function TimesPage() {
   const [filter, setFilter] = useState("all"); // "all", a set or a case id
   const [status, setStatus] = useState<Status | "all">("all");
   const [pickedTab, setTab] = useState<Tab>("Solves");
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   // Different kinds of solve are never mixed. Starts on whatever was timed last.
   const last = solves.at(-1);
@@ -104,6 +108,25 @@ export default function TimesPage() {
     [matching, session],
   );
   const results = useMemo(() => shown.map(resultOf), [shown]);
+
+  // Solves timed as the wrong kind can be moved, between kinds that are of the whole cube.
+  const movable = canWrite && MOVABLE_MODES.some((m) => m === mode);
+  const selectable = movable && selecting && tab === "Solves";
+  // Filters can hide selected solves; only the ones in sight are moved.
+  const chosen = shown.filter((s) => selected.has(s.id)).map((s) => s.id);
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+  function moveTo(to: Mode) {
+    const before = moveSolves(chosen, to);
+    const n = Object.keys(before).length;
+    stopSelecting();
+    toast(`Moved ${n} ${n === 1 ? "solve" : "solves"} to ${MODES[to].name}`, {
+      id: "moved",
+      action: { label: "Undo", onClick: () => restoreSolves(before) },
+    });
+  }
 
   const solveRows = useMemo<SolveRow[]>(() => {
     const mo3 = rolling(results, 3, meanOf);
@@ -227,7 +250,10 @@ export default function TimesPage() {
           aria-label="Kind of solve"
           className="field w-auto"
           value={mode}
-          onChange={(e) => setPickedMode(e.target.value as Mode)}
+          onChange={(e) => {
+            setPickedMode(e.target.value as Mode);
+            stopSelecting();
+          }}
         >
           {ALL_MODES.map((m) => (
             <option key={m} value={m}>
@@ -273,18 +299,46 @@ export default function TimesPage() {
       <Stats results={results} />
       {MODES[mode].stages.length > 1 && <Stages solves={shown} stages={MODES[mode].stages} />}
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="View">
-        {tabs.map((t) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="View">
+          {tabs.map((t) => (
+            <Button
+              key={t}
+              variant={t === tab ? "default" : "outline"}
+              aria-pressed={t === tab}
+              onClick={() => setTab(t)}
+            >
+              {t}
+            </Button>
+          ))}
+        </div>
+        {movable && tab === "Solves" && shown.length > 0 && (
           <Button
-            key={t}
-            variant={t === tab ? "default" : "outline"}
-            aria-pressed={t === tab}
-            onClick={() => setTab(t)}
+            variant="outline"
+            className="ml-auto"
+            aria-pressed={selecting}
+            title="Pick solves to move to another kind, if they were timed as the wrong one"
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
           >
-            {t}
+            {selecting ? "Stop selecting" : "Select"}
           </Button>
-        ))}
+        )}
       </div>
+      {selectable && (
+        <div
+          className="sticky top-0 z-10 -mx-2 flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm"
+          data-testid="move-bar"
+        >
+          <span className="tabular-nums">
+            {chosen.length ? `${chosen.length} selected` : "Pick solves, or shift-click for a range"}
+          </span>
+          {MOVABLE_MODES.filter((m) => m !== mode).map((m) => (
+            <Button key={m} size="sm" disabled={chosen.length === 0} onClick={() => moveTo(m)}>
+              {`Move to ${MODES[m].name}`}
+            </Button>
+          ))}
+        </div>
+      )}
       {tab === "Weak cases" ? (
         <WeakCases solves={shown} />
       ) : tab === "Graph" ? (
@@ -304,6 +358,11 @@ export default function TimesPage() {
           rowKey={(r) => r.solve.id}
           initial="#"
           initialDescending
+          selection={
+            selectable
+              ? { selected, onChange: setSelected, name: (r) => `solve ${r.n}, ${formatSolve(r.solve)}` }
+              : undefined
+          }
         />
       ) : tab === "By case" ? (
         <SortTable

@@ -857,6 +857,72 @@ test("kinds of solve are kept apart on the times page", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Solves" })).toContainText("PLL T");
 });
 
+test("solves timed as the wrong kind move to the right one, and back", async ({ page }) => {
+  await login(page);
+  const at = (i: number) => new Date(Date.now() - (9 - i) * 60000).toISOString();
+  const cross = (ms: number, i: number) => ({ sessionId: "default", caseId: "", mode: "cross", ms, at: at(i), scramble: "R U F" });
+  await page.request.put(`${PRIVATE}/api/state`, {
+    data: {
+      version: 1,
+      cases: {},
+      solves: {
+        a: { sessionId: "default", caseId: "", mode: "333", ms: 15000, at: at(0), splits: [2000, 7000, 3000, 3000] },
+        b: cross(2000, 1),
+        c: cross(16000, 2),
+        d: cross(17000, 3),
+        e: cross(18000, 4),
+      },
+    },
+  });
+  await page.goto(`${PRIVATE}/times`);
+  const total = page.getByTestId("total-Solves");
+  const kind = page.getByRole("combobox", { name: "Kind of solve" });
+  await kind.selectOption("Cross");
+  await expect(total).toHaveText("4");
+
+  // The newest three were full solves. Newest is first, so pick it and shift-click the third.
+  await page.getByRole("button", { name: "Select" }).click();
+  const bar = page.getByTestId("move-bar");
+  await expect(bar.getByRole("button", { name: "Move to Full solve" })).toBeDisabled();
+  await expect(bar.getByRole("button", { name: "Move to Cross", exact: true })).toHaveCount(0); // already that
+  await page.getByRole("checkbox", { name: "Select solve 4," }).click();
+  await page.getByRole("checkbox", { name: "Select solve 2," }).click({ modifiers: ["Shift"] });
+  await expect(bar).toContainText("3 selected");
+  const saved = synced(page);
+  await bar.getByRole("button", { name: "Move to Full solve" }).click();
+  await saved;
+  await expect(page.getByText("Moved 3 solves to Full solve")).toBeVisible();
+  await expect(total).toHaveText("1");
+  await expect(page.getByRole("button", { name: "Stop selecting" })).toHaveCount(0);
+
+  // They count as full solves now, on this device and after a reload.
+  await page.reload();
+  await kind.selectOption("Full solve");
+  await expect(total).toHaveText("4");
+  await expect(page.getByTestId("stat-single")).toContainText("15.00");
+  // Only the solve timed in stages has stage times.
+  await expect(page.getByTestId("stage-stats")).toContainText("Stages, from 1 solve");
+
+  // Undo puts them back.
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("checkbox", { name: "Select all 4" }).click();
+  await page.getByTestId("move-bar").getByRole("button", { name: "Move to Cross", exact: true }).click();
+  await expect(total).toHaveText("0");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(total).toHaveText("4");
+  await expect(page.getByTestId("stage-stats")).toContainText("Stages, from 1 solve");
+});
+
+test("solves of one case cannot be moved", async ({ page }) => {
+  await login(page);
+  await page.request.put(`${PRIVATE}/api/state`, {
+    data: { version: 1, cases: {}, solves: { a: { sessionId: "default", caseId: "PLL-T", ms: 1000, at: new Date().toISOString() } } },
+  });
+  await page.goto(`${PRIVATE}/times`);
+  await expect(page.getByTestId("total-Solves")).toHaveText("1");
+  await expect(page.getByRole("button", { name: "Select" })).toHaveCount(0);
+});
+
 async function timeScramble(page: Page) {
   const timer = page.getByTestId("timer");
   await expect(page.getByTestId("scramble")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
