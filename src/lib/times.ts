@@ -1,6 +1,6 @@
 /* Solve times and the statistics on them, using the usual speedcubing (WCA style) rules. */
 
-import type { Mode } from "./modes";
+import { MODES, TIMER_MODES, type Mode } from "./modes";
 
 export type Penalty = "+2" | "DNF";
 
@@ -42,6 +42,21 @@ export const newId = () =>
   Date.now().toString(36) + Math.floor(Math.random() * 36 ** 4).toString(36);
 
 export const solveMode = (s: Pick<Solve, "mode">): Mode => s.mode ?? "drill";
+
+/**
+ * Kinds a solve can be moved between after the fact, for times recorded under
+ * the wrong one. Only whole-cube kinds: OLL, PLL and drills are each of one case.
+ */
+export const MOVABLE_MODES = TIMER_MODES.filter((m) => MODES[m].set === undefined);
+export const canMove = (from: Mode, to: Mode) =>
+  from !== to && MOVABLE_MODES.some((m) => m === from) && MOVABLE_MODES.some((m) => m === to);
+
+/** The solve as a solve of another kind. Its stage times were of the old kind's stages, so they go. */
+export function movedTo<T extends Solve>(solve: T, mode: Mode): T {
+  const moved = { ...solve, mode };
+  delete moved.splits;
+  return moved;
+}
 export const solveStamp = (s: Solve) => s.editedAt ?? s.at;
 
 const INSPECTION_MS = 15000;

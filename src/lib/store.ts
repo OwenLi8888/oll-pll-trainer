@@ -13,7 +13,17 @@ import {
   seenAgain,
   type AppState,
 } from "./state";
-import { DEFAULT_SESSION, newId, type Recording, type Solve, type TimeSession } from "./times";
+import type { Mode } from "./modes";
+import {
+  canMove,
+  DEFAULT_SESSION,
+  movedTo,
+  newId,
+  solveMode,
+  type Recording,
+  type Solve,
+  type TimeSession,
+} from "./times";
 import { DEFAULT_SETTINGS, type TrainerSettings } from "./trainer";
 import type { CaseEdit } from "./types";
 
@@ -216,6 +226,25 @@ export function addSolve(solve: Omit<Solve, "at" | "editedAt" | "deleted">): str
   const id = newId();
   commit({ ...snap.state, solves: { ...snap.state.solves, [id]: { ...solve, at: now() } } });
   return id;
+}
+/** Makes the solves another kind, and returns them as they were so it can be undone. */
+export function moveSolves(ids: string[], mode: Mode): Record<string, Solve> {
+  const before: Record<string, Solve> = {};
+  const solves = { ...snap.state.solves };
+  for (const id of ids) {
+    const solve = solves[id];
+    if (!solve || !canMove(solveMode(solve), mode)) continue;
+    before[id] = solve;
+    solves[id] = { ...movedTo(solve, mode), editedAt: now() };
+  }
+  if (Object.keys(before).length) commit({ ...snap.state, solves });
+  return before;
+}
+/** Puts solves back as they were, e.g. after moveSolves. */
+export function restoreSolves(before: Record<string, Solve>) {
+  const solves = { ...snap.state.solves };
+  for (const [id, solve] of Object.entries(before)) solves[id] = { ...solve, editedAt: now() };
+  commit({ ...snap.state, solves });
 }
 export function editSolve(id: string, patch: Pick<Solve, "penalty"> | { deleted: true }) {
   const solve = snap.state.solves[id];

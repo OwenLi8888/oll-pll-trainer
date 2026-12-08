@@ -3,6 +3,8 @@ import { buildTimes, emptyState, isAhead, mergeStates, parseState, restoreBackup
 import {
   averageOf,
   averages,
+  canMove,
+  movedTo,
   chartTicks,
   compareValues,
   formatResult,
@@ -154,5 +156,28 @@ describe("saved times", () => {
     const current = withSolves({ keep: solve(), back: solve({ deleted: true, editedAt: T2 }) });
     const restored = mergeStates(current, restoreBackup(current, withSolves({ back: solve() }), T3));
     expect(buildTimes(restored).solves.map((s) => s.id).sort()).toEqual(["back", "keep"]);
+  });
+});
+
+describe("moving solves to another kind", () => {
+  it("only moves whole-cube solves between whole-cube kinds", () => {
+    expect(canMove("cross", "333")).toBe(true);
+    expect(canMove("333", "pair")).toBe(true);
+    expect(canMove("cross", "cross")).toBe(false);
+    // These are each of one case, so a time cannot become one.
+    for (const other of ["drill", "oll", "pll"] as const) {
+      expect(canMove("cross", other)).toBe(false);
+      expect(canMove(other, "333")).toBe(false);
+    }
+  });
+  it("keeps the time, penalty and scramble but drops stage times", () => {
+    const before = solve({ caseId: "", mode: "pair", ms: 9000, penalty: "+2", scramble: "R U", splits: [2000, 7000] });
+    const after = movedTo(before, "333");
+    expect(after).toEqual({ caseId: "", sessionId: "default", ms: 9000, penalty: "+2", scramble: "R U", at: T1, mode: "333" });
+    expect(before.splits).toEqual([2000, 7000]); // the original is untouched
+  });
+  it("survives a round trip through saved state", () => {
+    const moved = movedTo(solve({ caseId: "", mode: "cross", splits: undefined }), "333");
+    expect(parseState(withSolves({ a: moved })).solves.a.mode).toBe("333");
   });
 });
