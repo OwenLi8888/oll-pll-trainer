@@ -2,7 +2,7 @@
 
 import { CheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CubeView } from "@/components/CubeView";
 import { GroupMenu } from "@/components/GroupMenu";
@@ -12,39 +12,35 @@ import { StatusDot, StatusToggles } from "@/components/StatusToggles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLibraryFilter } from "@/components/useLibraryFilter";
 import { aufOf } from "@/lib/cube";
+import { filterSearch, matchesFilter, SET_FILTERS, type SetFilter } from "@/lib/library";
 import { activeAlg, caseName, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { groupKey } from "@/lib/trainer";
-import { SETS, STATUSES, type Case, type CaseSet, type Status } from "@/lib/types";
+import { SETS, STATUSES, type Case, type Status } from "@/lib/types";
 
 const GROUPS = [...new Set(SEED.map(groupKey))];
-type SetFilter = CaseSet | "all";
 
 export default function LibraryPage() {
+  return (
+    <Suspense>
+      <Library />
+    </Suspense>
+  );
+}
+
+function Library() {
   const { cases, canWrite } = useStore();
-  const [set, setSet] = useState<SetFilter>("all");
-  const [statuses, setStatuses] = useState<Status[]>([]);
-  const [groups, setGroups] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useLibraryFilter();
+  const { set, statuses, groups, query } = filter;
+  const search = filterSearch(filter);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const lastPick = useRef<string | null>(null); // where a shift-click range starts
 
   const choices = GROUPS.filter((g) => set === "all" || g.startsWith(set));
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const inSet = groups.filter((g) => set === "all" || g.startsWith(set));
-    return cases.filter(
-      (c) =>
-        (set === "all" || c.set === set) &&
-        (statuses.length === 0 || statuses.includes(c.status)) &&
-        (inSet.length === 0 || inSet.includes(groupKey(c))) &&
-        (!q ||
-          String(c.number) === q ||
-          [c.displayName, c.jpermName, c.id].some((t) => t.toLowerCase().includes(q))),
-    );
-  }, [cases, set, statuses, groups, query]);
+  const shown = useMemo(() => cases.filter((c) => matchesFilter(c, filter)), [cases, filter]);
   // Filtering can hide selected cases; they are not changed while out of sight.
   const picked = shown.filter((c) => selected.has(c.id)).map((c) => c.id);
 
@@ -85,24 +81,32 @@ export default function LibraryPage() {
         ))}
       </div>
 
-      <Tabs value={set} onValueChange={(v) => setSet(v as SetFilter)}>
+      <Tabs value={set} onValueChange={(v) => setFilter({ ...filter, set: v as SetFilter })}>
         <div className="sticky top-0 z-20 -mx-6 flex flex-wrap items-center gap-4 border-b bg-background px-6 py-2">
           <TabsList aria-label="Set">
-            {[...SETS, "all" as const].map((s) => (
+            {SET_FILTERS.map((s) => (
               <TabsTrigger key={s} value={s} className="px-4">
                 {s === "all" ? "All" : s}
               </TabsTrigger>
             ))}
           </TabsList>
-          <StatusToggles label="Status filter" value={statuses} onChange={setStatuses} />
-          <GroupMenu groups={choices} value={groups} onChange={setGroups} />
+          <StatusToggles
+            label="Status filter"
+            value={statuses}
+            onChange={(v) => setFilter({ ...filter, statuses: v })}
+          />
+          <GroupMenu
+            groups={choices}
+            value={groups}
+            onChange={(v) => setFilter({ ...filter, groups: v })}
+          />
           <Input
             aria-label="Search"
             type="search"
             placeholder="Number or name"
             className="w-48"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setFilter({ ...filter, query: e.target.value })}
           />
           <span className="text-sm text-muted-foreground tabular-nums">{shown.length} shown</span>
           {canWrite && (
@@ -123,6 +127,7 @@ export default function LibraryPage() {
               <li key={c.id}>
                 <CaseCard
                   c={c}
+                  search={search}
                   canWrite={canWrite}
                   selected={selecting ? selected.has(c.id) : null}
                   onSelect={(range) => select(c.id, range)}
@@ -170,12 +175,15 @@ export default function LibraryPage() {
  */
 function CaseCard({
   c,
+  search,
   canWrite,
   selected,
   onSelect,
   onSwitch,
 }: {
   c: Case;
+  /** The library's filter, so the case page can step through it and come back to it. */
+  search: string;
   canWrite: boolean;
   /** Null when not selecting. */
   selected: boolean | null;
@@ -242,7 +250,7 @@ function CaseCard({
         </span>
       </button>
       <Link
-        href={`/algs/${c.id}`}
+        href={`/algs/${c.id}${search}`}
         prefetch={false}
         className="self-end text-xs underline underline-offset-4"
         aria-label={`${canWrite ? "Edit" : "Open"} ${c.displayName}`}
