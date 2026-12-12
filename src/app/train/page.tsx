@@ -1,19 +1,19 @@
 "use client";
 
 import { SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { CubeView } from "@/components/CubeView";
 import { STATUS_LABEL } from "@/components/StatusChip";
 import { StatusDot } from "@/components/StatusToggles";
-import { TimerBox } from "@/components/TimerPanel";
+import { TimerBox, useTimerSession } from "@/components/TimerPanel";
 import { TrainerSheet } from "@/components/TrainerSheet";
 import { Button } from "@/components/ui/button";
 import { aufOf, type Auf } from "@/lib/cube";
 import { needs, pickCase } from "@/lib/practice";
 import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
-import { editCases, markSeen, saveTrainer, useStore } from "@/lib/store";
-import { solveMode } from "@/lib/times";
+import { addSolve, editCases, markSeen, saveTrainer, useStore } from "@/lib/store";
+import { formatResult, solveMode } from "@/lib/times";
 import {
   blockedBag,
   earnedGreen,
@@ -26,6 +26,7 @@ import {
 import { STATUSES, type Case, type Status } from "@/lib/types";
 
 const SUMMARY_MIN = 3; // a shorter round has nothing to sum up
+const MAX_NEXT_MS = 60_000; // a case up longer than this was left, not thought about
 const randomAuf = () => aufOf(Math.floor(Math.random() * 4));
 
 export default function TrainPage() {
@@ -169,6 +170,26 @@ function Session({
   const timing = settings.timer && canWrite;
   const auto = settings.mode === "auto" && !timing && sprint && !summary;
 
+  // Without the timer, how long each case is up before space moves on is saved as its time.
+  const timeNext = canWrite && settings.timeNext && settings.mode === "manual" && !timing;
+  const { sessionId } = useTimerSession({ mode: "next", settings });
+  const shownAt = useRef<number | null>(null);
+  const [lastNext, setLastNext] = useState<number | null>(null);
+  useEffect(() => {
+    shownAt.current = summary ? null : performance.now();
+  }, [round.step, summary]);
+  // Time spent in the settings or away from the page is not time on the case, so it is not saved.
+  useEffect(() => {
+    if (idle) shownAt.current = null;
+  }, [idle]);
+  useEffect(() => {
+    const away = () => {
+      if (document.hidden) shownAt.current = null;
+    };
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, []);
+
   const next = useCallback(() => {
     if (summary) {
       setSummary(false);
@@ -176,6 +197,14 @@ function Session({
       setRound(makeRound(round.step + 1, round.bag[round.index]));
       return;
     }
+    if (timeNext && currentId && shownAt.current !== null) {
+      const ms = Math.round(performance.now() - shownAt.current);
+      if (ms <= MAX_NEXT_MS) {
+        addSolve({ caseId: currentId, sessionId, ms, mode: "next" });
+        setLastNext(ms);
+      }
+    }
+    shownAt.current = null; // once per case, however fast the presses come
     if (currentId && canWrite) markSeen(currentId);
     if (round.index + 1 < round.bag.length)
       setRound({
@@ -187,7 +216,7 @@ function Session({
       });
     else if (!weights && round.bag.length >= SUMMARY_MIN) setSummary(true);
     else setRound(makeRound(round.step + 1, round.bag[round.index]));
-  }, [makeRound, round, summary, weights, currentId, canWrite]);
+  }, [makeRound, round, summary, weights, currentId, canWrite, timeNext, sessionId]);
   const reveal = useCallback(
     () => setRevealedStep((s) => (s === round.step ? -1 : round.step)),
     [round.step],
@@ -299,6 +328,14 @@ function Session({
       >
         {weights ? `Case ${round.step + 1}` : `${round.index + 1} / ${round.bag.length}`}
       </p>
+      {timeNext && lastNext !== null && (
+        <p
+          className={`absolute top-9 left-6 z-10 text-sm text-muted-foreground tabular-nums ${solving ? "invisible" : ""}`}
+          data-testid="last-next"
+        >
+          {`Last ${formatResult(lastNext)}`}
+        </p>
+      )}
       {gear}
       <div className="relative min-h-0 flex-1">
         <div
