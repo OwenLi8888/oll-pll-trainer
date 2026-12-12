@@ -404,14 +404,18 @@ test("trainer filters, shortcuts, pace and saved settings", async ({ page }) => 
   await inSettings(page, async (sheet) => {
     const auto = sheet.getByRole("switch", { name: "Automatic" });
     await expect(auto).not.toBeChecked();
+    // Timing each case by hand, the session shows in place of the speed.
     const slider = sheet.getByRole("slider", { name: "Seconds per case" });
+    await expect(slider).toHaveCount(0);
+    await expect(sheet.getByRole("combobox", { name: "Session" })).toBeVisible();
+    await auto.click();
     const box = (await slider.locator("xpath=ancestor::*[@data-slot='slider']").boundingBox())!;
     expect(box.height).toBeGreaterThan(box.width * 3); // upright
     await slider.focus();
     await page.keyboard.press("Home");
     await expect(sheet.getByText("1 s per case")).toBeVisible();
     await expect(sheet.getByText("60 cases per 60 s")).toBeVisible();
-    await expect(auto).toBeChecked(); // moving a slider turns it on
+    await expect(auto).toBeChecked();
   });
   const start = await progress.textContent();
   await page.waitForTimeout(1500);
@@ -585,9 +589,9 @@ test("trainer shows only the cube, and nothing scrolls", async ({ page }) => {
   const timer = page.getByTestId("timer");
   // Only the counter and the gear, apart from the cube.
   await expect(page.locator("main button:visible")).toHaveCount(1);
-  // "Trainer" is the heading for screen readers.
+  // "Trainer" is the heading for screen readers. The clock times the case without being held.
   const words = (await page.locator("main").innerText()).split(/\n+/).filter(Boolean);
-  expect(words).toEqual(["Trainer", "1 / 78"]);
+  expect(words).toEqual(["Trainer", "1 / 78", expect.stringMatching(/^\d+\.\d\d$/), "Space or click: stop and next case"]);
 
   const fits = async (what: string, share: number) => {
     for (const [width, height] of [[1280, 580], [1366, 620], [1440, 709], [1920, 950]]) {
@@ -1325,6 +1329,9 @@ test("pressing space in the trainer saves how long each case took", async ({ pag
   await login(page);
   await page.goto(`${PRIVATE}/train`);
   const stage = page.getByTestId("stage");
+  const clock = page.getByTestId("next-clock");
+  await expect(clock).toContainText("Space or click: stop and next case");
+  await expect(clock.locator("p").first()).not.toHaveText("0.00"); // runs without holding anything
   const seen: string[] = [];
   for (let i = 0; i < 3; i++) {
     seen.push((await stage.getAttribute("data-case"))!);
@@ -1335,7 +1342,12 @@ test("pressing space in the trainer saves how long each case took", async ({ pag
   await expect(page.getByTestId("last-next")).toHaveText(/^Last 0\.[3-9]\d$/);
 
   // Time in the settings is not time on the case.
-  await inSettings(page, async () => page.waitForTimeout(200));
+  await inSettings(page, async (sheet) => {
+    await expect(sheet.getByRole("combobox", { name: "Session" })).toBeVisible();
+    await expect(sheet.getByTestId("last-solve")).toBeVisible();
+    await expect(sheet.locator("dl")).toContainText("Solves3");
+  });
+  await expect(clock).toContainText("Not timed");
   const wait = synced(page);
   await page.keyboard.press("Space");
   await wait;
@@ -1347,6 +1359,11 @@ test("pressing space in the trainer saves how long each case took", async ({ pag
   await page.getByRole("button", { name: "By case" }).click();
   for (const id of new Set(seen))
     await expect(page.getByRole("table", { name: "Cases" })).toContainText(id.replace("-", " "));
+  await page.goto(`${PRIVATE}/algs/${seen[0]}`);
+  await expect(page.getByTestId("next-log")).toContainText("1 solves");
+  await page.goto(`${PRIVATE}/algs/${["PLL-T", "PLL-Y", "PLL-Aa", "PLL-Ab"].find((id) => !seen.includes(id))}`);
+  await expect(page.getByTestId("log")).toBeVisible();
+  await expect(page.getByTestId("next-log")).toHaveCount(0);
 
   // Off, or automatic, nothing is saved.
   await page.goto(`${PRIVATE}/train`);
