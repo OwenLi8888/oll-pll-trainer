@@ -23,7 +23,7 @@ import { matchesFilter } from "@/lib/library";
 import { activeAlg, chooseAlg, MAX_ALGS, removeAlg, saveAlg, SEED } from "@/lib/state";
 import { editCases, useStore } from "@/lib/store";
 import { formatResult, formatSolve, resultOf, solveMode, summarize } from "@/lib/times";
-import { SOURCE, STATUSES, type Case, type Status } from "@/lib/types";
+import { NAME_SOURCE, SOURCE, STATUSES, type Case, type Status } from "@/lib/types";
 
 export function CaseDetail({ id }: { id: string }) {
   const { cases, canWrite, ready, sync } = useStore();
@@ -79,7 +79,7 @@ export function CaseDetail({ id }: { id: string }) {
           <div>
             <h1 className="text-2xl font-semibold">{c.displayName}</h1>
             <p className="text-sm text-muted-foreground">
-              {`${c.set} #${c.number}, ${c.group}, ${SOURCE[c.set]} name: ${c.jpermName}`}
+              {`${c.set} #${c.number}, ${c.group}, ${NAME_SOURCE[c.set]} name: ${c.jpermName}`}
             </p>
             <p className="text-sm text-muted-foreground" data-testid="seen">
               {c.seen.lastAt
