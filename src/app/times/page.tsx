@@ -81,7 +81,7 @@ export default function TimesPage() {
   const mode = pickedMode ?? (last ? solveMode(last) : "drill");
   const ofCase = MODES[mode].set !== undefined;
   const tabs = TABS.filter(
-    (t) => (t !== "By case" || ofCase) && (t !== "Weak cases" || mode === "drill"),
+    (t) => (t !== "By case" || ofCase) && (t !== "Weak cases" || mode === "drill" || mode === "next"),
   );
   const tab = tabs.includes(pickedTab) ? pickedTab : "Solves";
 
@@ -221,7 +221,7 @@ export default function TimesPage() {
       ...(canWrite
         ? [{ name: "Edit", cell: (r: SolveRow) => <SolveActions solve={r.solve} /> }]
         : []),
-      ...(mode === "drill"
+      ...(mode === "drill" || mode === "next"
         ? []
         : [
             {
