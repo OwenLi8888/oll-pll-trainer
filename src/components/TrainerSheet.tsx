@@ -201,9 +201,14 @@ export function TrainerSheet({
             </Section>
           ) : (
             <Section title="Pace">
-              {toggle("Automatic", settings.mode === "auto", (on) =>
-                set({ mode: on ? "auto" : "manual" }),
-              )}
+              <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                {toggle("Automatic", settings.mode === "auto", (on) =>
+                  set({ mode: on ? "auto" : "manual" }),
+                )}
+                {canWrite &&
+                  settings.mode === "manual" &&
+                  toggle("Time each case", settings.timeNext, (timeNext) => set({ timeNext }))}
+              </div>
               <div className="flex justify-around">
                 <Pace
                   label="Seconds per case"
@@ -227,7 +232,9 @@ export function TrainerSheet({
               <p className="text-xs text-muted-foreground">
                 {settings.mode === "auto"
                   ? "Cases change by themselves after you start."
-                  : "Press space or click the cube for the next case."}
+                  : canWrite && settings.timeNext
+                    ? "Press space or click the cube for the next case. How long each case took is saved in Times, under Space to next."
+                    : "Press space or click the cube for the next case."}
               </p>
             </Section>
           )}
