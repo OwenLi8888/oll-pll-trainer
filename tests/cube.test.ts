@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed.json";
-import { aufOf, checkSameCase, cleanAlg, caseProblem, netRotation, parseAlg, readableAlg, setupMoves } from "@/lib/cube";
+import { aufOf, caseSignature, checkSameCase, cleanAlg, caseProblem, getKPuzzle, netRotation, parseAlg, readableAlg, setupMoves, signatureOf } from "@/lib/cube";
 import type { SeedCase } from "@/lib/types";
 
 const T = "R U R' U' R' F R2 U' R' U' R U R' F'";
@@ -50,13 +50,44 @@ describe("checkSameCase", () => {
     expect(await caseProblem("PLL", byId("OLL-21").jpermAlg)).toMatch(/orientation/);
   });
   it("matches F2L algs by the front right pair, whatever the rotation or AUF", async () => {
-    // F2L 2 is the same insert seen from the side, and an AUF does not change a case.
+    // F2L 3 is the same insert seen from the side, and an AUF does not change a case.
     expect(await checkSameCase("F2L", "F' U' F", "y' R' U' R")).toEqual({ ok: true });
     expect(await checkSameCase("F2L", "U2 R U R'", "R U R'")).toEqual({ ok: true });
     expect((await checkSameCase("F2L", "R U R'", "U R U' R'")).ok).toBe(false);
     expect(await caseProblem("F2L", "L U L'")).toMatch(/another slot/);
     expect(await caseProblem("F2L", "U")).toMatch(/front right/);
     expect(await caseProblem("F2L", byId("PLL-T").jpermAlg)).toMatch(/front right/);
+  });
+});
+
+describe("F2L numbering", () => {
+  // Setup moves from https://speedcubedb.com/a/3x3/F2L, for cases SpeedCube numbers differently.
+  const SETUPS: Record<number, string> = {
+    1: "F R' F' R",
+    2: "R' F R F'",
+    3: "F' U F",
+    10: "R U' R' U' R U' R' U",
+    13: "r U2 R' U R U' R' U M",
+    26: "F' U' F U R U R' U'",
+    37: "R U' R U2 F R2 F' U2 R2",
+    40: "R U R' F U R U' R' F' R U R'",
+  };
+  const f2l = (seed as SeedCase[]).filter((c) => c.set === "F2L");
+
+  it("numbers the cases 1 to 41 in order, as SpeedCubeDB does", () => {
+    expect(f2l.map((c) => c.number)).toEqual(Array.from({ length: 41 }, (_, i) => i + 1));
+    expect(new Set(f2l.map((c) => c.group))).toEqual(
+      new Set(["Free Pairs", "Connected Pairs", "Disconnected Pairs", "Corner In Slot", "Edge In Slot", "Pieces In Slot"]),
+    );
+  });
+
+  it("gives each number the case SpeedCubeDB shows for it", async () => {
+    const kpuzzle = await getKPuzzle();
+    for (const [n, setup] of Object.entries(SETUPS)) {
+      const c = f2l.find((x) => x.number === Number(n))!;
+      expect(c.jpermName).toBe(`F2L ${n}`);
+      expect(await caseSignature("F2L", c.jpermAlg)).toBe(signatureOf("F2L", kpuzzle.algToTransformation(setup)));
+    }
   });
 });
 
