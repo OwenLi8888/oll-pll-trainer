@@ -2,7 +2,7 @@
 
 import type { CaseSet } from "./types";
 
-export type Mode = "drill" | "333" | "cross" | "pair" | "oll" | "pll";
+export type Mode = "drill" | "next" | "333" | "cross" | "pair" | "oll" | "pll";
 
 type ModeInfo = {
   name: string;
@@ -15,6 +15,8 @@ type ModeInfo = {
 
 export const MODES: Record<Mode, ModeInfo> = {
   drill: { name: "Trainer cases", stages: ["Recognition", "Execution"], set: "any", how: "" },
+  // How long each case was up in the trainer, without its timer, before space moved on.
+  next: { name: "Space to next", stages: [], set: "any", how: "" },
   "333": {
     name: "Full solve",
     stages: ["Cross", "F2L", "OLL", "PLL"],
@@ -41,9 +43,9 @@ export const MODES: Record<Mode, ModeInfo> = {
 };
 
 export const ALL_MODES = Object.keys(MODES) as Mode[];
-/** Everything the Timer page offers. The trainer records drills. */
+/** Everything the Timer page offers. The trainer records drills and space to next. */
 export const TIMER_MODES = (["333", "cross", "pair", "oll", "pll"] as const) satisfies readonly Mode[];
 export type TimerMode = (typeof TIMER_MODES)[number];
 
 export const isMode = (v: unknown): v is Mode => typeof v === "string" && Object.hasOwn(MODES, v);
-export const isTimerMode = (v: unknown): v is TimerMode => isMode(v) && v !== "drill";
+export const isTimerMode = (v: unknown): v is TimerMode => TIMER_MODES.some((m) => m === v);

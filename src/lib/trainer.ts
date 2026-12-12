@@ -19,6 +19,8 @@ export type TrainerSettings = {
   showAlg: boolean;
   view: "3D" | "2D";
   timer: boolean; // time each solve instead of only flashing cases
+  /** Without the timer and not automatic: save how long each case was up before moving on. */
+  timeNext: boolean;
   splitRecognition: boolean; // hide the case until the start, then time spotting it and doing it
   showTime: boolean; // while solving; the result always shows
   sessionId: string; // where new times are recorded
@@ -45,6 +47,7 @@ export const DEFAULT_SETTINGS: TrainerSettings = {
   showAlg: false,
   view: "3D",
   timer: false,
+  timeNext: true,
   splitRecognition: false,
   showTime: true,
   sessionId: DEFAULT_SESSION,
@@ -108,6 +111,7 @@ export function cleanTrainerSettings(input: unknown): TrainerSettings {
     showAlg: bool(raw.showAlg, d.showAlg),
     view: raw.view === "2D" || raw.view === "3D" ? raw.view : d.view,
     timer: bool(raw.timer, d.timer),
+    timeNext: bool(raw.timeNext, d.timeNext),
     splitRecognition: bool(raw.splitRecognition, d.splitRecognition),
     showTime: bool(raw.showTime, d.showTime),
     sessionId:

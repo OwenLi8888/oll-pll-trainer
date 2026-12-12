@@ -232,8 +232,8 @@ export function parseState(input: unknown): AppState {
       const { caseId, sessionId, ms } = raw;
       const mode = isMode(raw.mode) ? raw.mode : "drill";
       const ofCase = MODES[mode].set !== undefined;
-      // An OLL or PLL time moved from another kind has no case. A trainer drill always has one.
-      const unknownCase = mode !== "drill" && caseId === "";
+      // An OLL or PLL time moved from another kind has no case. A trainer time always has one.
+      const unknownCase = mode !== "drill" && mode !== "next" && caseId === "";
       if (ofCase && (typeof caseId !== "string" || !(SEED_IDS.has(caseId) || unknownCase))) continue;
       if (typeof sessionId !== "string" || !validId(sessionId)) continue;
       if (typeof ms !== "number" || !(ms >= 0 && ms <= MAX_SOLVE_MS)) continue;
