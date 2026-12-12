@@ -1320,3 +1320,39 @@ test("opening a case and going back keeps the library's filters", async ({ page 
   await expect(page).toHaveURL(/\/algs\?set=OLL&status=yellow$/);
   await expect(cards).toHaveCount(ids.length);
 });
+
+test("pressing space in the trainer saves how long each case took", async ({ page }) => {
+  await login(page);
+  await page.goto(`${PRIVATE}/train`);
+  const stage = page.getByTestId("stage");
+  const seen: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    seen.push((await stage.getAttribute("data-case"))!);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Space");
+    await expect(stage).not.toHaveAttribute("data-case", seen[i]);
+  }
+  await expect(page.getByTestId("last-next")).toHaveText(/^Last 0\.[3-9]\d$/);
+
+  // Time in the settings is not time on the case.
+  await inSettings(page, async () => page.waitForTimeout(200));
+  const wait = synced(page);
+  await page.keyboard.press("Space");
+  await wait;
+
+  await page.goto(`${PRIVATE}/times`);
+  const kind = page.getByRole("combobox", { name: "Kind of solve" });
+  await expect(kind).toHaveValue("next");
+  await expect(page.getByTestId("total-Solves")).toHaveText("3");
+  await page.getByRole("button", { name: "By case" }).click();
+  for (const id of new Set(seen))
+    await expect(page.getByRole("table", { name: "Cases" })).toContainText(id.replace("-", " "));
+
+  // Off, or automatic, nothing is saved.
+  await page.goto(`${PRIVATE}/train`);
+  await inSettings(page, (sheet) => sheet.getByRole("switch", { name: "Time each case" }).click());
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await page.goto(`${PRIVATE}/times`);
+  await expect(page.getByTestId("total-Solves")).toHaveText("3");
+});
