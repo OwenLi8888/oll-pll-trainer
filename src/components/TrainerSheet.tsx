@@ -67,6 +67,8 @@ export function TrainerSheet({
     </label>
   );
   const timing = settings.timer && canWrite;
+  // Times each case by itself when not automatic and without the solve timer.
+  const timeNext = !timing && canWrite && settings.mode === "manual" && settings.timeNext;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -209,33 +211,42 @@ export function TrainerSheet({
                   settings.mode === "manual" &&
                   toggle("Time each case", settings.timeNext, (timeNext) => set({ timeNext }))}
               </div>
-              <div className="flex justify-around">
-                <Pace
-                  label="Seconds per case"
-                  text={`${settings.seconds} s per case`}
-                  min={MIN_SECONDS}
-                  max={MAX_SECONDS}
-                  step={0.5}
-                  value={settings.seconds}
-                  onChange={(seconds) => set({ seconds, mode: "auto" })}
-                />
-                <Pace
-                  label="Cases per 60 seconds"
-                  text={`${casesPerMinute(settings.seconds)} cases per 60 s`}
-                  min={60 / MAX_SECONDS}
-                  max={60 / MIN_SECONDS}
-                  step={1}
-                  value={casesPerMinute(settings.seconds)}
-                  onChange={(n) => set({ seconds: secondsFor(n), mode: "auto" })}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {settings.mode === "auto"
-                  ? "Cases change by themselves after you start."
-                  : canWrite && settings.timeNext
-                    ? "Press space or click the cube for the next case. How long each case took is saved in Times, under Space to next."
-                    : "Press space or click the cube for the next case."}
-              </p>
+              {timeNext ? (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    The clock starts when a case shows. Space or a click stops it and moves on.
+                  </p>
+                  <SessionFigures mode="next" settings={settings} />
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-around">
+                    <Pace
+                      label="Seconds per case"
+                      text={`${settings.seconds} s per case`}
+                      min={MIN_SECONDS}
+                      max={MAX_SECONDS}
+                      step={0.5}
+                      value={settings.seconds}
+                      onChange={(seconds) => set({ seconds, mode: "auto" })}
+                    />
+                    <Pace
+                      label="Cases per 60 seconds"
+                      text={`${casesPerMinute(settings.seconds)} cases per 60 s`}
+                      min={60 / MAX_SECONDS}
+                      max={60 / MIN_SECONDS}
+                      step={1}
+                      value={casesPerMinute(settings.seconds)}
+                      onChange={(n) => set({ seconds: secondsFor(n), mode: "auto" })}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {settings.mode === "auto"
+                      ? "Cases change by themselves after you start."
+                      : "Press space or click the cube for the next case."}
+                  </p>
+                </>
+              )}
             </Section>
           )}
         </div>
