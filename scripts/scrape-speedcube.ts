@@ -5,16 +5,21 @@
  * The pages are read as text. No images are downloaded: pictures are drawn
  * from the algs, as they are for OLL and PLL.
  *
- * The page has no groups, so cases are grouped by where the pair starts.
+ * The cases are numbered, named and grouped as SpeedCubeDB does
+ * (https://speedcubedb.com/a/3x3/F2L). Each SpeedCube case is matched to the
+ * SpeedCubeDB case its algs solve, using the setup moves SpeedCubeDB gives.
+ * The ids keep SpeedCube's numbers, so progress saved under them stays with
+ * the same case.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { caseProblem, checkSameCase, cleanAlg, pairPlace } from "../src/lib/cube";
+import { caseProblem, caseSignature, checkSameCase, cleanAlg, getKPuzzle, signatureOf } from "../src/lib/cube";
 import type { SeedCase } from "../src/lib/types";
 
 const PAGES = [
   "https://ca.speedcube.com.au/blogs/f2l-cfop-algorithms",
   "https://ca.speedcube.com.au/blogs/f2l-cfop-algorithms?page=2",
 ];
+const NAMES_PAGE = "https://speedcubedb.com/a/3x3/F2L";
 const EXPECTED = 41;
 
 const CASE = /class="link">F2L(\d+)<\/a><\/u><\/strong>\s*<p><strong>([\s\S]*?)<\/strong><\/p><p><i>([\s\S]*?)<\/i><\/p>/g;
@@ -38,12 +43,25 @@ const tidy = (alg: string) => {
   return FIXES[clean] ?? clean;
 };
 
-async function group(alg: string): Promise<string> {
-  const { edge, corner, whiteUp } = await pairPlace(alg);
-  if (corner === "top" && edge === "top") return whiteUp ? "White on top" : "White to the side";
-  if (corner === "top") return "Edge in slot";
-  if (edge === "top") return "Corner in slot";
-  return "Both in slot";
+const BLOCK = /<div class="row singlealgorithm[\s\S]*?(?=<div class="row singlealgorithm|$)/g;
+
+/** SpeedCubeDB's number and group for each case, by the case's signature. */
+async function speedCubeDb(): Promise<Map<string, { number: number; group: string }>> {
+  const res = await fetch(NAMES_PAGE, { headers: { "User-Agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(`${NAMES_PAGE}: HTTP ${res.status}`);
+  const kpuzzle = await getKPuzzle();
+  const found = new Map<string, { number: number; group: string }>();
+  for (const [block] of (await res.text()).matchAll(BLOCK)) {
+    const number = Number(/data-alg="F2L (\d+)"/.exec(block)?.[1]);
+    const group = text(/data-subgroup="([^"]*)"/.exec(block)?.[1] ?? "");
+    const setup = text(/<div class="setup-case[^>]*><div>setup:<\/div>([^<]*)<\/div>/.exec(block)?.[1] ?? "").trim();
+    if (!number || !group || !setup) throw new Error(`could not read a case on ${NAMES_PAGE}`);
+    const signature = signatureOf("F2L", kpuzzle.algToTransformation(cleanAlg(setup)));
+    if (found.has(signature)) throw new Error(`SpeedCubeDB F2L ${number} repeats F2L ${found.get(signature)!.number}`);
+    found.set(signature, { number, group });
+  }
+  if (found.size !== EXPECTED) throw new Error(`read ${found.size} cases on ${NAMES_PAGE}, expected ${EXPECTED}`);
+  return found;
 }
 
 async function main() {
@@ -58,30 +76,35 @@ async function main() {
   }
   if (found.size !== EXPECTED) throw new Error(`parsed ${found.size} cases, expected ${EXPECTED}`);
 
+  const names = await speedCubeDb();
   const cases: SeedCase[] = [];
   const dropped: string[] = [];
-  for (const [number, { alg, alts }] of [...found].sort(([a], [b]) => a - b)) {
+  for (const [number, { alg, alts }] of found) {
     const problem = await caseProblem("F2L", alg);
     if (problem) throw new Error(`F2L ${number}: main alg ${alg} ${problem}`);
-    // An alternate that solves something else is a mistake on the page (F2L 20 repeats one
-    // of F2L 21's); leave it out.
+    // An alternate that solves something else is a mistake on the page (SpeedCube's F2L 20
+    // repeats one of its F2L 21's); leave it out.
     const kept: string[] = [];
     for (const alt of alts) {
       const check = await checkSameCase("F2L", alt, alg);
       if (check.ok) kept.push(alt);
       else dropped.push(`F2L ${number}: ${alt}  (${check.message})`);
     }
+    const named = names.get(await caseSignature("F2L", alg));
+    if (!named) throw new Error(`F2L ${number}: no SpeedCubeDB case matches ${alg}`);
+    names.delete(await caseSignature("F2L", alg)); // each is used once
     cases.push({
       id: `F2L-${number}`,
       set: "F2L",
-      number,
-      jpermName: `F2L ${number}`,
-      group: await group(alg),
+      number: named.number,
+      jpermName: `F2L ${named.number}`,
+      group: named.group,
       jpermAlg: alg,
       jpermAltAlgs: kept,
     });
   }
 
+  cases.sort((a, b) => a.number - b.number);
   const seed = JSON.parse(readFileSync("data/seed.json", "utf8")) as SeedCase[];
   // After OLL and PLL, so code and tests that count on OLL 1 coming first still hold.
   const next = [...seed.filter((c) => c.set !== "F2L"), ...cases];

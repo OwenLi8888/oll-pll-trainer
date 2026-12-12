@@ -832,29 +832,18 @@
     "set": "F2L",
     "number": 1,
     "jpermName": "F2L 1",
-    "group": "White to the side",
+    "group": "Free Pairs",
     "jpermAlg": "U R U' R'",
     "jpermAltAlgs": [
       "R' F R F'"
     ]
   },
   {
-    "id": "F2L-2",
+    "id": "F2L-3",
     "set": "F2L",
     "number": 2,
     "jpermName": "F2L 2",
-    "group": "White to the side",
-    "jpermAlg": "y' R' U' R",
-    "jpermAltAlgs": [
-      "F' U' F"
-    ]
-  },
-  {
-    "id": "F2L-3",
-    "set": "F2L",
-    "number": 3,
-    "jpermName": "F2L 3",
-    "group": "White to the side",
+    "group": "Free Pairs",
     "jpermAlg": "y' U' R' U R",
     "jpermAltAlgs": [
       "F R' F' R",
@@ -862,11 +851,22 @@
     ]
   },
   {
+    "id": "F2L-2",
+    "set": "F2L",
+    "number": 3,
+    "jpermName": "F2L 3",
+    "group": "Free Pairs",
+    "jpermAlg": "y' R' U' R",
+    "jpermAltAlgs": [
+      "F' U' F"
+    ]
+  },
+  {
     "id": "F2L-4",
     "set": "F2L",
     "number": 4,
     "jpermName": "F2L 4",
-    "group": "White to the side",
+    "group": "Free Pairs",
     "jpermAlg": "R U R'",
     "jpermAltAlgs": [
       "y' f R f'",
@@ -879,7 +879,7 @@
     "set": "F2L",
     "number": 5,
     "jpermName": "F2L 5",
-    "group": "White to the side",
+    "group": "Disconnected Pairs",
     "jpermAlg": "U' R U R' U2 R U' R'",
     "jpermAltAlgs": [
       "U' R U R' U' R U2 R'",
@@ -888,24 +888,11 @@
     ]
   },
   {
-    "id": "F2L-6",
+    "id": "F2L-7",
     "set": "F2L",
     "number": 6,
     "jpermName": "F2L 6",
-    "group": "White to the side",
-    "jpermAlg": "U' R U2 R' U2 R U' R'",
-    "jpermAltAlgs": [
-      "U' R U2 R' U' R U2 R'",
-      "U' R U2 R' U R' F R F'",
-      "M' U' M U2 r U' r'"
-    ]
-  },
-  {
-    "id": "F2L-7",
-    "set": "F2L",
-    "number": 7,
-    "jpermName": "F2L 7",
-    "group": "White to the side",
+    "group": "Disconnected Pairs",
     "jpermAlg": "y' U R' U' R U2 R' U R",
     "jpermAltAlgs": [
       "U' r U' R' U R U r'",
@@ -914,11 +901,24 @@
     ]
   },
   {
+    "id": "F2L-6",
+    "set": "F2L",
+    "number": 7,
+    "jpermName": "F2L 7",
+    "group": "Disconnected Pairs",
+    "jpermAlg": "U' R U2 R' U2 R U' R'",
+    "jpermAltAlgs": [
+      "U' R U2 R' U' R U2 R'",
+      "U' R U2 R' U R' F R F'",
+      "M' U' M U2 r U' r'"
+    ]
+  },
+  {
     "id": "F2L-8",
     "set": "F2L",
     "number": 8,
     "jpermName": "F2L 8",
-    "group": "White to the side",
+    "group": "Disconnected Pairs",
     "jpermAlg": "y' U R' U2 R U2 R' U R",
     "jpermAltAlgs": [
       "d R' U2 R U R' U2 R",
@@ -930,7 +930,7 @@
     "set": "F2L",
     "number": 9,
     "jpermName": "F2L 9",
-    "group": "White to the side",
+    "group": "Disconnected Pairs",
     "jpermAlg": "y' U R' U' R U' R' U' R",
     "jpermAltAlgs": [
       "U' R U' R' U F' U' F",
@@ -938,11 +938,22 @@
     ]
   },
   {
-    "id": "F2L-10",
+    "id": "F2L-12",
     "set": "F2L",
     "number": 10,
     "jpermName": "F2L 10",
-    "group": "White to the side",
+    "group": "Disconnected Pairs",
+    "jpermAlg": "U' R U R' U R U R'",
+    "jpermAltAlgs": [
+      "U2 R U' R' U' R U R'"
+    ]
+  },
+  {
+    "id": "F2L-10",
+    "set": "F2L",
+    "number": 11,
+    "jpermName": "F2L 11",
+    "group": "Connected Pairs",
     "jpermAlg": "U' R U2 R' y' U R' U' R",
     "jpermAltAlgs": [
       "U' R U2 R' U F' U' F",
@@ -950,33 +961,11 @@
     ]
   },
   {
-    "id": "F2L-11",
-    "set": "F2L",
-    "number": 11,
-    "jpermName": "F2L 11",
-    "group": "White to the side",
-    "jpermAlg": "y' U R' U R U' R' U' R",
-    "jpermAltAlgs": [
-      "d R' U R U' R' U' R"
-    ]
-  },
-  {
-    "id": "F2L-12",
+    "id": "F2L-13",
     "set": "F2L",
     "number": 12,
     "jpermName": "F2L 12",
-    "group": "White to the side",
-    "jpermAlg": "U' R U R' U R U R'",
-    "jpermAltAlgs": [
-      "U2 R U' R' U' R U R'"
-    ]
-  },
-  {
-    "id": "F2L-13",
-    "set": "F2L",
-    "number": 13,
-    "jpermName": "F2L 13",
-    "group": "White to the side",
+    "group": "Connected Pairs",
     "jpermAlg": "y' U R' U2 R Dw' R U R'",
     "jpermAltAlgs": [
       "U R U' R' U' R U R' U' R U R'",
@@ -984,11 +973,22 @@
     ]
   },
   {
+    "id": "F2L-11",
+    "set": "F2L",
+    "number": 13,
+    "jpermName": "F2L 13",
+    "group": "Connected Pairs",
+    "jpermAlg": "y' U R' U R U' R' U' R",
+    "jpermAltAlgs": [
+      "d R' U R U' R' U' R"
+    ]
+  },
+  {
     "id": "F2L-14",
     "set": "F2L",
     "number": 14,
     "jpermName": "F2L 14",
-    "group": "White to the side",
+    "group": "Connected Pairs",
     "jpermAlg": "U' R U' R' U R U R'",
     "jpermAltAlgs": []
   },
@@ -997,7 +997,7 @@
     "set": "F2L",
     "number": 15,
     "jpermName": "F2L 15",
-    "group": "White to the side",
+    "group": "Connected Pairs",
     "jpermAlg": "y' R' U R U' y U' R U R'",
     "jpermAltAlgs": [
       "R' D' R U' R' D R U R U' R'",
@@ -1005,22 +1005,11 @@
     ]
   },
   {
-    "id": "F2L-16",
+    "id": "F2L-17",
     "set": "F2L",
     "number": 16,
     "jpermName": "F2L 16",
-    "group": "White on top",
-    "jpermAlg": "R U2 R' U' R U R'",
-    "jpermAltAlgs": [
-      "R U R' U' R U2 R' U2 R U R'"
-    ]
-  },
-  {
-    "id": "F2L-17",
-    "set": "F2L",
-    "number": 17,
-    "jpermName": "F2L 17",
-    "group": "White to the side",
+    "group": "Connected Pairs",
     "jpermAlg": "R U' R' U d R' U' R",
     "jpermAltAlgs": [
       "R U' R' U2 F' U' F",
@@ -1029,11 +1018,22 @@
     ]
   },
   {
+    "id": "F2L-16",
+    "set": "F2L",
+    "number": 17,
+    "jpermName": "F2L 17",
+    "group": "Connected Pairs",
+    "jpermAlg": "R U2 R' U' R U R'",
+    "jpermAltAlgs": [
+      "R U R' U' R U2 R' U2 R U R'"
+    ]
+  },
+  {
     "id": "F2L-18",
     "set": "F2L",
     "number": 18,
     "jpermName": "F2L 18",
-    "group": "White on top",
+    "group": "Connected Pairs",
     "jpermAlg": "y' R' U2 R U R' U' R",
     "jpermAltAlgs": [
       "R' F R F' R U' R' U R U' R'",
@@ -1045,7 +1045,7 @@
     "set": "F2L",
     "number": 19,
     "jpermName": "F2L 19",
-    "group": "White on top",
+    "group": "Disconnected Pairs",
     "jpermAlg": "U R U2 R' U R U' R'",
     "jpermAltAlgs": [
       "U R U2 R2 F R F'",
@@ -1053,31 +1053,31 @@
     ]
   },
   {
-    "id": "F2L-20",
+    "id": "F2L-21",
     "set": "F2L",
     "number": 20,
     "jpermName": "F2L 20",
-    "group": "White on top",
-    "jpermAlg": "U2 R U R' U R U' R'",
-    "jpermAltAlgs": []
-  },
-  {
-    "id": "F2L-21",
-    "set": "F2L",
-    "number": 21,
-    "jpermName": "F2L 21",
-    "group": "White on top",
+    "group": "Disconnected Pairs",
     "jpermAlg": "y' U' R' U2 R U' R' U R",
     "jpermAltAlgs": [
       "U' R U' R2 F R F' R U' R'"
     ]
   },
   {
+    "id": "F2L-20",
+    "set": "F2L",
+    "number": 21,
+    "jpermName": "F2L 21",
+    "group": "Disconnected Pairs",
+    "jpermAlg": "U2 R U R' U R U' R'",
+    "jpermAltAlgs": []
+  },
+  {
     "id": "F2L-22",
     "set": "F2L",
     "number": 22,
     "jpermName": "F2L 22",
-    "group": "White on top",
+    "group": "Disconnected Pairs",
     "jpermAlg": "y' U2 R' U' R U' R' U R",
     "jpermAltAlgs": [
       "F' L' U2 L F"
@@ -1088,7 +1088,7 @@
     "set": "F2L",
     "number": 23,
     "jpermName": "F2L 23",
-    "group": "White on top",
+    "group": "Connected Pairs",
     "jpermAlg": "R U R' U2 R U R' U' R U R'",
     "jpermAltAlgs": [
       "U F R' F' R U R U R'",
@@ -1100,7 +1100,7 @@
     "set": "F2L",
     "number": 24,
     "jpermName": "F2L 24",
-    "group": "White on top",
+    "group": "Connected Pairs",
     "jpermAlg": "y' R' U' R U2 R' U' R U R' U' R",
     "jpermAltAlgs": [
       "F U R U' R' F' R U' R'",
@@ -1112,7 +1112,7 @@
     "set": "F2L",
     "number": 25,
     "jpermName": "F2L 25",
-    "group": "Corner in slot",
+    "group": "Corner In Slot",
     "jpermAlg": "y U' L' U L d R U' R'",
     "jpermAltAlgs": [
       "U' R' F R F' R U R'",
@@ -1120,33 +1120,11 @@
     ]
   },
   {
-    "id": "F2L-26",
+    "id": "F2L-28",
     "set": "F2L",
     "number": 26,
     "jpermName": "F2L 26",
-    "group": "Corner in slot",
-    "jpermAlg": "R U' R' U R U' R'",
-    "jpermAltAlgs": [
-      "F' U' F U2 R U' R'"
-    ]
-  },
-  {
-    "id": "F2L-27",
-    "set": "F2L",
-    "number": 27,
-    "jpermName": "F2L 27",
-    "group": "Corner in slot",
-    "jpermAlg": "y' R' U' R U R' U' R",
-    "jpermAltAlgs": [
-      "R' F R F' U R U' R'"
-    ]
-  },
-  {
-    "id": "F2L-28",
-    "set": "F2L",
-    "number": 28,
-    "jpermName": "F2L 28",
-    "group": "Corner in slot",
+    "group": "Corner In Slot",
     "jpermAlg": "U R U' R' F R' F' R",
     "jpermAltAlgs": [
       "y' R U R U R U' R' U' R'",
@@ -1154,11 +1132,22 @@
     ]
   },
   {
+    "id": "F2L-26",
+    "set": "F2L",
+    "number": 27,
+    "jpermName": "F2L 27",
+    "group": "Corner In Slot",
+    "jpermAlg": "R U' R' U R U' R'",
+    "jpermAltAlgs": [
+      "F' U' F U2 R U' R'"
+    ]
+  },
+  {
     "id": "F2L-29",
     "set": "F2L",
-    "number": 29,
-    "jpermName": "F2L 29",
-    "group": "Corner in slot",
+    "number": 28,
+    "jpermName": "F2L 28",
+    "group": "Corner In Slot",
     "jpermAlg": "y' R' U R U' R' U R",
     "jpermAltAlgs": [
       "R U R' U' F R' F' R",
@@ -1166,11 +1155,22 @@
     ]
   },
   {
+    "id": "F2L-27",
+    "set": "F2L",
+    "number": 29,
+    "jpermName": "F2L 29",
+    "group": "Corner In Slot",
+    "jpermAlg": "y' R' U' R U R' U' R",
+    "jpermAltAlgs": [
+      "R' F R F' U R U' R'"
+    ]
+  },
+  {
     "id": "F2L-30",
     "set": "F2L",
     "number": 30,
     "jpermName": "F2L 30",
-    "group": "Corner in slot",
+    "group": "Corner In Slot",
     "jpermAlg": "R U R' U' R U R'",
     "jpermAltAlgs": [
       "U' R U2 R' U2 R U R'",
@@ -1182,7 +1182,7 @@
     "set": "F2L",
     "number": 31,
     "jpermName": "F2L 31",
-    "group": "Edge in slot",
+    "group": "Edge In Slot",
     "jpermAlg": "R U' R' y' R' U2 R",
     "jpermAltAlgs": [
       "U' R' F R F' R U' R'",
@@ -1190,44 +1190,33 @@
     ]
   },
   {
-    "id": "F2L-32",
+    "id": "F2L-34",
     "set": "F2L",
     "number": 32,
     "jpermName": "F2L 32",
-    "group": "Edge in slot",
-    "jpermAlg": "U' R U' R' U2 R U' R'",
-    "jpermAltAlgs": [
-      "U' R U' R' U R' F R F'"
-    ]
-  },
-  {
-    "id": "F2L-33",
-    "set": "F2L",
-    "number": 33,
-    "jpermName": "F2L 33",
-    "group": "Edge in slot",
-    "jpermAlg": "U' R U R' d R' U' R",
-    "jpermAltAlgs": [
-      "U2 R U R' y' U' R' U R"
-    ]
-  },
-  {
-    "id": "F2L-34",
-    "set": "F2L",
-    "number": 34,
-    "jpermName": "F2L 34",
-    "group": "Edge in slot",
+    "group": "Edge In Slot",
     "jpermAlg": "R U R' U' R U R' U' R U R'",
     "jpermAltAlgs": [
       "R2 U R2 U R2 U2 R2"
     ]
   },
   {
+    "id": "F2L-32",
+    "set": "F2L",
+    "number": 33,
+    "jpermName": "F2L 33",
+    "group": "Edge In Slot",
+    "jpermAlg": "U' R U' R' U2 R U' R'",
+    "jpermAltAlgs": [
+      "U' R U' R' U R' F R F'"
+    ]
+  },
+  {
     "id": "F2L-35",
     "set": "F2L",
-    "number": 35,
-    "jpermName": "F2L 35",
-    "group": "Edge in slot",
+    "number": 34,
+    "jpermName": "F2L 34",
+    "group": "Edge In Slot",
     "jpermAlg": "U' R U2 R' U R U R'",
     "jpermAltAlgs": [
       "U R U R' U2 R U R'",
@@ -1235,11 +1224,22 @@
     ]
   },
   {
+    "id": "F2L-33",
+    "set": "F2L",
+    "number": 35,
+    "jpermName": "F2L 35",
+    "group": "Edge In Slot",
+    "jpermAlg": "U' R U R' d R' U' R",
+    "jpermAltAlgs": [
+      "U2 R U R' y' U' R' U R"
+    ]
+  },
+  {
     "id": "F2L-36",
     "set": "F2L",
     "number": 36,
     "jpermName": "F2L 36",
-    "group": "Edge in slot",
+    "group": "Edge In Slot",
     "jpermAlg": "y' U R' U' R d' R U R'",
     "jpermAltAlgs": [
       "U F' U' F U' R U R'",
@@ -1247,11 +1247,22 @@
     ]
   },
   {
-    "id": "F2L-37",
+    "id": "F2L-39",
     "set": "F2L",
     "number": 37,
     "jpermName": "F2L 37",
-    "group": "Both in slot",
+    "group": "Pieces In Slot",
+    "jpermAlg": "R U' R' Dw R' U2 R U2 R' U R",
+    "jpermAltAlgs": [
+      "R2 U2 F R2 F' U2 R' U R'"
+    ]
+  },
+  {
+    "id": "F2L-37",
+    "set": "F2L",
+    "number": 38,
+    "jpermName": "F2L 38",
+    "group": "Pieces In Slot",
     "jpermAlg": "R U' R' U' R U R' U2 R U' R'",
     "jpermAltAlgs": [
       "R U R' U' R U2 R' U' R U R'",
@@ -1259,11 +1270,23 @@
     ]
   },
   {
+    "id": "F2L-40",
+    "set": "F2L",
+    "number": 39,
+    "jpermName": "F2L 39",
+    "group": "Pieces In Slot",
+    "jpermAlg": "R U' R' U R U2 R' U R U' R'",
+    "jpermAltAlgs": [
+      "R U2 R U R' U R U2 R2",
+      "R U R' U2 R U' R' U R U R'"
+    ]
+  },
+  {
     "id": "F2L-38",
     "set": "F2L",
-    "number": 38,
-    "jpermName": "F2L 38",
-    "group": "Both in slot",
+    "number": 40,
+    "jpermName": "F2L 40",
+    "group": "Pieces In Slot",
     "jpermAlg": "R U' R' U y' R' U' R U' R' U' R",
     "jpermAltAlgs": [
       "R U' R' U' R U' R' U y' R' U' R",
@@ -1272,34 +1295,11 @@
     ]
   },
   {
-    "id": "F2L-39",
-    "set": "F2L",
-    "number": 39,
-    "jpermName": "F2L 39",
-    "group": "Both in slot",
-    "jpermAlg": "R U' R' Dw R' U2 R U2 R' U R",
-    "jpermAltAlgs": [
-      "R2 U2 F R2 F' U2 R' U R'"
-    ]
-  },
-  {
-    "id": "F2L-40",
-    "set": "F2L",
-    "number": 40,
-    "jpermName": "F2L 40",
-    "group": "Both in slot",
-    "jpermAlg": "R U' R' U R U2 R' U R U' R'",
-    "jpermAltAlgs": [
-      "R U2 R U R' U R U2 R2",
-      "R U R' U2 R U' R' U R U R'"
-    ]
-  },
-  {
     "id": "F2L-41",
     "set": "F2L",
     "number": 41,
     "jpermName": "F2L 41",
-    "group": "Both in slot",
+    "group": "Pieces In Slot",
     "jpermAlg": "R U' R' U d R' U' R U' R' U R",
     "jpermAltAlgs": [
       "R U' R' r U' r' U2 r U r'",
