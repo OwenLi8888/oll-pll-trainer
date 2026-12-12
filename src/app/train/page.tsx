@@ -328,14 +328,6 @@ function Session({
       >
         {weights ? `Case ${round.step + 1}` : `${round.index + 1} / ${round.bag.length}`}
       </p>
-      {timeNext && lastNext !== null && (
-        <p
-          className={`absolute top-9 left-6 z-10 text-sm text-muted-foreground tabular-nums ${solving ? "invisible" : ""}`}
-          data-testid="last-next"
-        >
-          {`Last ${formatResult(lastNext)}`}
-        </p>
-      )}
       {gear}
       <div className="relative min-h-0 flex-1">
         <div
@@ -421,6 +413,9 @@ function Session({
           />
         </div>
       )}
+      {timeNext && !summary && (
+        <NextClock key={round.step} startedAt={() => shownAt.current} last={lastNext} />
+      )}
       {!showAlg && !sprint && !solving && askGreen !== round.step && <Hint timing={timing} />}
     </section>
   );
@@ -464,6 +459,35 @@ function Hint({ timing }: { timing: boolean }) {
       >
         Got it
       </Button>
+    </div>
+  );
+}
+
+/** The time on the case so far. It runs by itself: space stops it and moves on. */
+function NextClock({ startedAt, last }: { startedAt: () => number | null; last: number | null }) {
+  const [elapsed, setElapsed] = useState<number | null>(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const from = startedAt();
+      const ms = from === null ? null : performance.now() - from;
+      setElapsed(ms === null || ms > MAX_NEXT_MS ? null : ms);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [startedAt]);
+  return (
+    <div className="flex items-baseline justify-center gap-4 pb-2 tabular-nums" data-testid="next-clock">
+      <p className="w-28 text-right text-3xl font-semibold" aria-hidden>
+        {elapsed === null ? "-" : formatResult(elapsed)}
+      </p>
+      <p className="w-72 text-sm text-muted-foreground">
+        {elapsed === null ? (
+          "Not timed: the settings were open or you were away"
+        ) : last === null ? (
+          "Space or click: stop and next case"
+        ) : (
+          <span data-testid="last-next">{`Last ${formatResult(last)}`}</span>
+        )}
+      </p>
     </div>
   );
 }
