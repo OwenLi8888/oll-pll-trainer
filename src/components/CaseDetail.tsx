@@ -99,8 +99,9 @@ export function CaseDetail({ id }: { id: string }) {
           )}
         </div>
       </div>
-      <div className="mt-8">
-        <Log c={c} canWrite={canWrite} />
+      <div className="mt-8 flex flex-col gap-8">
+        <Log c={c} canWrite={canWrite} mode="drill" title="Times" />
+        <Log c={c} canWrite={canWrite} mode="next" title="Space to next times" hideEmpty />
       </div>
     </main>
   );
@@ -414,16 +415,32 @@ function Algs({ c }: { c: Case }) {
 
 const LOG_SIZE = 20;
 
-/** Trainer times on this case, newest first, across every session. */
-function Log({ c, canWrite }: { c: Case; canWrite: boolean }) {
+/** Trainer times of one kind on this case, newest first, across every session. */
+function Log({
+  c,
+  canWrite,
+  mode,
+  title,
+  hideEmpty = false,
+}: {
+  c: Case;
+  canWrite: boolean;
+  mode: "drill" | "next";
+  title: string;
+  hideEmpty?: boolean;
+}) {
   const { solves, sessions } = useStore();
-  const mine = useMemo(() => solves.filter((s) => s.caseId === c.id && solveMode(s) === "drill"), [solves, c.id]);
+  const mine = useMemo(
+    () => solves.filter((s) => s.caseId === c.id && solveMode(s) === mode),
+    [solves, c.id, mode],
+  );
   const stats = useMemo(() => summarize(mine.map(resultOf)), [mine]);
   const name = (id: string) => sessions.find((s) => s.id === id)?.name;
+  if (hideEmpty && mine.length === 0) return null;
   return (
-    <Card data-testid="log">
+    <Card data-testid={mode === "drill" ? "log" : "next-log"}>
       <CardHeader>
-        <CardTitle>Times</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
       {mine.length === 0 ? (
