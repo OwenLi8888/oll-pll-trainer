@@ -684,6 +684,10 @@ test("honest green, round summary, review and blocked practice", async ({ page }
   await expect(summary).toContainText("1 marked Learned");
   await expect(summary).toContainText("1 marked Learning");
   await expect(summary).toContainText("0 marked Don't know");
+  // The whole round is timed as well.
+  const roundTime = page.getByTestId("round-time");
+  await expect(roundTime).toContainText(/^\d+\.\d\d/);
+  await expect(roundTime).toContainText("First round of 3 in this session");
   await page.getByRole("button", { name: "Next round" }).click();
 
   // By the third showing in a row it is simply green.
@@ -698,6 +702,7 @@ test("honest green, round summary, review and blocked practice", async ({ page }
       await page.keyboard.press("Space");
     }
     await expect(summary).toBeVisible();
+    await expect(roundTime).toContainText(`${round} rounds of 3 in this session`);
     await page.keyboard.press("Space");
   }
 
@@ -707,6 +712,15 @@ test("honest green, round summary, review and blocked practice", async ({ page }
     await sheet.getByRole("switch", { name: "Blocked by group" }).click();
   });
   await expect(progress).toHaveText("1 / 21");
+
+  // Rounds are their own kind of time, compared only with rounds of the same size.
+  await page.goto(`${PRIVATE}/times`);
+  await page.getByRole("combobox", { name: "Kind of solve" }).selectOption("round");
+  await expect(page.getByRole("combobox", { name: "Round size" })).toHaveValue("3");
+  await expect(page.getByTestId("total-Solves")).toHaveText("3");
+  await expect(page.getByRole("table", { name: "Solves" })).toContainText("Cases");
+  await page.getByRole("button", { name: "By session" }).click();
+  await expect(page.getByRole("table", { name: "Sessions" })).toContainText("Session 1");
 });
 
 test("recognition and execution are timed apart, with the case hidden before", async ({ page }) => {
