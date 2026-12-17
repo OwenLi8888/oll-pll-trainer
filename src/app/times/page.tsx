@@ -72,6 +72,7 @@ export default function TimesPage() {
   const [pickedMode, setPickedMode] = useState<Mode | null>(null);
   const [filter, setFilter] = useState("all"); // "all", a set or a case id
   const [status, setStatus] = useState<Status | "all">("all");
+  const [pickedSize, setSize] = useState<number | "all" | null>(null); // cases in a trainer round
   const [pickedTab, setTab] = useState<Tab>("Solves");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -88,12 +89,28 @@ export default function TimesPage() {
   const wanted = picked ?? trainerSettings.sessionId;
   const session = wanted === "all" || sessions.some((s) => s.id === wanted) ? wanted : "all";
   const byId = useMemo(() => new Map(cases.map((c) => [c.id, c])), [cases]);
+  // Rounds of different sizes are not compared, so this starts on the size of the latest round.
+  const sizes = useMemo(
+    () =>
+      [...new Set(solves.filter((s) => solveMode(s) === "round").map((s) => s.count ?? 0))].sort(
+        (a, b) => a - b,
+      ),
+    [solves],
+  );
+  const latestSize = solves.findLast((s) => solveMode(s) === "round")?.count ?? "all";
+  const size =
+    mode !== "round"
+      ? "all"
+      : pickedSize === "all" || (pickedSize !== null && sizes.includes(pickedSize))
+        ? pickedSize
+        : latestSize;
 
   // Everything except the session filter, so "By session" can compare them all.
   const matching = useMemo(
     () =>
       solves.filter((s) => {
         if (solveMode(s) !== mode) return false;
+        if (size !== "all" && s.count !== size) return false;
         const c = byId.get(s.caseId);
         // Not a solve of one case, so the case filters do not apply; or a case that is not known,
         // which only "all" can include.
@@ -103,7 +120,7 @@ export default function TimesPage() {
           (status === "all" || c.status === status)
         );
       }),
-    [solves, byId, filter, status, mode, ofCase],
+    [solves, byId, filter, status, mode, ofCase, size],
   );
   const shown = useMemo(
     () => (session === "all" ? matching : matching.filter((s) => s.sessionId === session)),
@@ -201,6 +218,15 @@ export default function TimesPage() {
       ...stageNames.map((name, i) =>
         timeColumn(name, (r) => r.solve.splits?.[i] ?? null),
       ),
+      ...(mode === "round"
+        ? [
+            {
+              name: "Cases",
+              value: (r: SolveRow) => r.solve.count ?? null,
+              cell: (r: SolveRow) => r.solve.count ?? "-",
+            },
+          ]
+        : []),
       ...(ofCase
         ? [
             {
@@ -221,7 +247,7 @@ export default function TimesPage() {
       ...(canWrite
         ? [{ name: "Edit", cell: (r: SolveRow) => <SolveActions solve={r.solve} /> }]
         : []),
-      ...(mode === "drill" || mode === "next"
+      ...(mode === "drill" || mode === "next" || mode === "round"
         ? []
         : [
             {
@@ -271,6 +297,19 @@ export default function TimesPage() {
             </option>
           ))}
         </select>
+        {mode === "round" && (
+          <select
+            aria-label="Round size"
+            className="field w-auto"
+            value={size}
+            onChange={(e) => setSize(e.target.value === "all" ? "all" : Number(e.target.value))}
+          >
+            <option value="all">Any size</option>
+            {sizes.map((n) => (
+              <option key={n} value={n}>{`${n} cases`}</option>
+            ))}
+          </select>
+        )}
         {ofCase && (
           <>
             <select
