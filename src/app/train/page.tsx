@@ -13,7 +13,7 @@ import { aufOf, type Auf } from "@/lib/cube";
 import { needs, pickCase } from "@/lib/practice";
 import { activeAlg, caseName, type TimedSolve } from "@/lib/state";
 import { addSolve, editCases, markSeen, saveTrainer, useStore } from "@/lib/store";
-import { formatResult, solveMode } from "@/lib/times";
+import { formatResult, MAX_SOLVE_MS, resultOf, solveMode } from "@/lib/times";
 import {
   blockedBag,
   earnedGreen,
@@ -172,7 +172,7 @@ function Session({
 
   // Without the timer, how long each case is up before space moves on is saved as its time.
   const timeNext = canWrite && settings.timeNext && settings.mode === "manual" && !timing;
-  const { sessionId } = useTimerSession({ mode: "next", settings });
+  const { sessionId, inSession: rounds } = useTimerSession({ mode: "round", settings });
   const shownAt = useRef<number | null>(null);
   const [lastNext, setLastNext] = useState<number | null>(null);
   useEffect(() => {
@@ -189,6 +189,43 @@ function Session({
     document.addEventListener("visibilitychange", away);
     return () => document.removeEventListener("visibilitychange", away);
   }, []);
+
+  // The whole round is timed too, while the case clock or the solve timer is on, so rounds of
+  // the same cases can be compared. Like the case clock, it stops while the settings are open
+  // or the page is hidden. Automatic pace sets the time itself, so a round that used it is not saved.
+  const timeRound = canWrite && (timeNext || timing);
+  const roundClock = useRef({ total: 0, since: null as number | null, auto: false });
+  const [roundTime, setRoundTime] = useState<{ id: string; ms: number } | null>(null);
+  useEffect(() => {
+    roundClock.current = {
+      total: 0,
+      since: idle || document.hidden ? null : performance.now(),
+      auto: false,
+    };
+  }, [round.bag]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new round restarts it
+  useEffect(() => {
+    const clock = roundClock.current;
+    const run = !idle && !summary && !document.hidden;
+    if (!run && clock.since !== null) {
+      clock.total += performance.now() - clock.since;
+      clock.since = null;
+    } else if (run && clock.since === null) clock.since = performance.now();
+  }, [idle, summary]);
+  useEffect(() => {
+    const onVisibility = () => {
+      const clock = roundClock.current;
+      if (document.hidden && clock.since !== null) {
+        clock.total += performance.now() - clock.since;
+        clock.since = null;
+      } else if (!document.hidden && clock.since === null && !idle && !summary)
+        clock.since = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [idle, summary]);
+  useEffect(() => {
+    if (auto) roundClock.current.auto = true;
+  }, [auto, round.bag]);
 
   const next = useCallback(() => {
     if (summary) {
@@ -214,9 +251,20 @@ function Session({
         preAuf: randomAuf(),
         step: round.step + 1,
       });
-    else if (!weights && round.bag.length >= SUMMARY_MIN) setSummary(true);
-    else setRound(makeRound(round.step + 1, round.bag[round.index]));
-  }, [makeRound, round, summary, weights, currentId, canWrite, timeNext, sessionId]);
+    else if (!weights && round.bag.length >= SUMMARY_MIN) {
+      const clock = roundClock.current;
+      const ms = Math.round(clock.total + (clock.since === null ? 0 : performance.now() - clock.since));
+      clock.since = null;
+      clock.total = ms;
+      const saved = timeRound && !clock.auto && ms > 0 && ms <= MAX_SOLVE_MS;
+      setRoundTime(
+        saved
+          ? { id: addSolve({ caseId: "", sessionId, ms, mode: "round", count: round.bag.length }), ms }
+          : null,
+      );
+      setSummary(true);
+    } else setRound(makeRound(round.step + 1, round.bag[round.index]));
+  }, [makeRound, round, summary, weights, currentId, canWrite, timeNext, timeRound, sessionId]);
   const reveal = useCallback(
     () => setRevealedStep((s) => (s === round.step ? -1 : round.step)),
     [round.step],
@@ -296,6 +344,9 @@ function Session({
         {gear}
         <h2 className="text-2xl font-semibold">Round done</h2>
         <p className="text-muted-foreground tabular-nums">{`${round.bag.length} cases seen`}</p>
+        {roundTime !== null && (
+          <RoundTime {...roundTime} count={round.bag.length} rounds={rounds} />
+        )}
         <ul className="flex gap-8">
           {[...STATUSES].reverse().map((s) => (
             <li key={s} className="flex items-center gap-2 text-sm tabular-nums">
@@ -459,6 +510,38 @@ function Hint({ timing }: { timing: boolean }) {
       >
         Got it
       </Button>
+    </div>
+  );
+}
+
+/** How long the round took, against the earlier rounds of its size in the session. */
+function RoundTime({
+  id,
+  ms,
+  count,
+  rounds,
+}: {
+  id: string;
+  ms: number;
+  count: number;
+  rounds: TimedSolve[];
+}) {
+  const earlier = rounds.filter((r) => r.count === count && r.id !== id);
+  const best = earlier.reduce<number | null>((b, r) => Math.min(b ?? Infinity, resultOf(r)), null);
+  const last = earlier.at(-1);
+  const previous = last ? resultOf(last) : null;
+  return (
+    <div className="flex flex-col items-center gap-1 tabular-nums" data-testid="round-time">
+      <p className="text-3xl font-semibold">{formatResult(ms)}</p>
+      <p className="text-sm text-muted-foreground">
+        {best === null
+          ? `First round of ${count} in this session`
+          : [
+              ms < best ? "New best" : `Best ${formatResult(best)}`,
+              `last ${formatResult(previous)}`,
+              `${earlier.length + 1} rounds of ${count} in this session`,
+            ].join(", ")}
+      </p>
     </div>
   );
 }
