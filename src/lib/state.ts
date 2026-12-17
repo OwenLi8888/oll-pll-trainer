@@ -3,6 +3,7 @@ import seedJson from "../../data/seed.json";
 import { isMode, MODES } from "./modes";
 import {
   DEFAULT_SESSION,
+  MAX_ROUND_CASES,
   MAX_SOLVE_MS,
   solveStamp,
   validId,
@@ -257,6 +258,12 @@ export function parseState(input: unknown): AppState {
       if (typeof raw.recordingId === "string" && validId(raw.recordingId))
         solve.recordingId = raw.recordingId;
       if (isClock(raw.startedAt)) solve.startedAt = raw.startedAt;
+      if (mode === "round") {
+        const { count } = raw;
+        if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > MAX_ROUND_CASES)
+          continue;
+        solve.count = count;
+      }
       if (raw.penalty === "+2" || raw.penalty === "DNF") solve.penalty = raw.penalty;
       if (raw.editedAt !== undefined) solve.editedAt = cleanTime(raw.editedAt);
       if (raw.deleted === true) solve.deleted = true;

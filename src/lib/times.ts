@@ -14,6 +14,7 @@ export type Solve = {
   splits?: number[]; // ms spent on each stage, in order; may stop short on a DNF
   recordingId?: string; // the recorded session it belongs to
   startedAt?: number; // ms since 1970 when the clock started, for finding it in a video
+  count?: number; // cases in a trainer round; rounds of different sizes are not compared
   at: string;
   editedAt?: string;
   deleted?: true; // kept as a marker so a delete reaches every device
@@ -36,6 +37,7 @@ export type Recording = {
 /** Always exists, so there is somewhere to record before any session is made. */
 export const DEFAULT_SESSION = "default";
 export const MAX_SOLVE_MS = 60 * 60 * 1000;
+export const MAX_ROUND_CASES = 1000;
 const ID = /^[a-z0-9]{1,24}$/;
 export const validId = (id: string) => ID.test(id);
 export const newId = () =>

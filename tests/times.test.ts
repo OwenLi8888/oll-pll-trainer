@@ -144,6 +144,15 @@ describe("saved times", () => {
     expect(read({ ...full, scramble: "<b>" }).scramble).toBeUndefined();
     expect(read({ mode: "toString" })).toEqual(solve());
   });
+  it("keeps how many cases a trainer round had, and drops rounds without it", () => {
+    const read = (raw: object) =>
+      parseState({ version: 1, cases: {}, solves: { a: { ...solve(), ...raw } } }).solves.a;
+    expect(read({ mode: "round", count: 21 })).toEqual(solve({ mode: "round", caseId: "", count: 21 }));
+    for (const count of [undefined, 0, 2.5, "21", 1001])
+      expect(read({ mode: "round", count })).toBeUndefined();
+    expect(read({ count: 21 }).count).toBeUndefined(); // only rounds have one
+    expect(canMove("round", "333")).toBe(false);
+  });
   it("puts solves of a deleted session under the default", () => {
     const state = {
       ...withSolves({ a: solve({ sessionId: "gone" }) }),
